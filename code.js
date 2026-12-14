@@ -7,7 +7,7 @@
  */
 
 const CONFIG = {
-  SPREADSHEET_ID: '', // เว้นว่างไว้หากผูกสคริปต์กับ Google Sheet โดยตรง
+  SPREADSHEET_ID: 'https://docs.google.com/spreadsheets/d/1VIvAwQQz8OFGWZLoGi2jYIFKi46C9CADAdddEhgVP00/edit?usp=sharing', 
   LOG_SHEET_NAME: 'Safety_Patrol_Log',
   ISSUE_SHEET_NAME: 'Safety_Patrol_Issues',
   DRIVE_FOLDER_NAME: 'F30_MALL_Safety_Patrol_Photos',
