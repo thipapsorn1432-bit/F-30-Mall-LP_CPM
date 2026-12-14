@@ -134,6 +134,14 @@
             "รอบตรวจ จป. / FM"
         ];
 
+        var ROUND_CHART_META = [
+            { key: "รอบที่ 1 14.00 น. LP", label: "รอบที่ 1 (14.00 น. LP)", color: "bg-indigo-500" },
+            { key: "รอบที่ 2 18.00 น. LP", label: "รอบที่ 2 (18.00 น. LP)", color: "bg-sky-500" },
+            { key: "รอบที่ 3 22.00 น. LP", label: "รอบที่ 3 (22.00 น. LP)", color: "bg-amber-500" },
+            { key: "รอบที่ 4 02.00 น. LP", label: "รอบที่ 4 (02.00 น. LP)", color: "bg-rose-500" },
+            { key: "รอบตรวจ จป. / FM", label: "รอบตรวจ จป. / FM", color: "bg-teal-500" }
+        ];
+
         function getTodayStr() {
             var d = new Date();
             var yyyy = d.getFullYear();
@@ -496,7 +504,7 @@
             var checklist = checklistState[0];
             var setChecklist = checklistState[1];
 
-            // State สำหรับหน้าบันทึกข้อมูลย้อนหลัง (แยกอิสระไม่ล้างข้อมูลสแกนสด)
+            // State สำหรับหน้าบันทึกข้อมูลย้อนหลัง
             var retroChecklistState = useState(function() {
                 var init = {};
                 ALL_POINTS.forEach(function(p) {
@@ -869,7 +877,6 @@
                 });
             }
 
-            // ฟังก์ชันจัดการหน้าบันทึกข้อมูลย้อนหลัง (Retroactive Recording)
             function updateRetroPoint(pointId, patch) {
                 setRetroChecklist(function(prev) {
                     var copy = {};
@@ -945,7 +952,6 @@
                 });
             }
 
-            // ฟังก์ชันส่งออกรายงานเป็น Excel (.CSV รองรับภาษาไทย)
             function exportDashboardCSV(filteredList) {
                 var headers = ["วันที่ตรวจ", "รอบการตรวจ", "ผู้ตรวจ", "ตำแหน่ง", "เวลาส่งข้อมูล", "จุดที่ตรวจครบ", "ปกติ", "พบปัญหา", "รายละเอียดจุดพบปัญหา", "ลิงก์รูปภาพ"];
                 var rows = [headers];
@@ -1006,7 +1012,7 @@
                 return map;
             }, [liveRounds]);
 
-            // คำนวณสถิติหน้า Dashboard และกราฟแยกตามโซน
+            // คำนวณสถิติหน้า Dashboard: สรุปปัญหาแยกตามทั้ง 5 รอบตรวจ + แยกตามโซนพื้นที่
             var dashboardStats = useMemo(function() {
                 var filtered = records.filter(function(rec) {
                     if (dashDateFilter !== "ALL" && rec.date !== dashDateFilter) return false;
@@ -1018,16 +1024,40 @@
                 var totalNormal = 0;
                 var totalIssue = 0;
 
-                // นับสถิติปัญหาแยกตามโซนจาก issueSummary
                 var zoneIssueCounts = {
                     "1 FLOOR": 0,
                     "2 FLOOR": 0,
                     "OUTDOOR": 0
                 };
 
+                var roundIssueCounts = {};
+                var roundInspectCounts = {};
+                ROUNDS.forEach(function(r) {
+                    roundIssueCounts[r] = 0;
+                    roundInspectCounts[r] = 0;
+                });
+
                 filtered.forEach(function(rec) {
+                    var issueNum = Number(rec.issue || 0);
                     totalNormal += Number(rec.normal || 0);
-                    totalIssue += Number(rec.issue || 0);
+                    totalIssue += issueNum;
+
+                    // นับสถิติแยกตามรอบทั้ง 5 รอบ
+                    var rKey = String(rec.round || "").trim();
+                    if (roundInspectCounts.hasOwnProperty(rKey)) {
+                        roundInspectCounts[rKey] += 1;
+                        roundIssueCounts[rKey] += issueNum;
+                    } else if (rKey) {
+                        for (var ri = 0; ri < ROUNDS.length; ri++) {
+                            if (rKey.indexOf(ROUNDS[ri]) !== -1 || ROUNDS[ri].indexOf(rKey) !== -1) {
+                                roundInspectCounts[ROUNDS[ri]] += 1;
+                                roundIssueCounts[ROUNDS[ri]] += issueNum;
+                                break;
+                            }
+                        }
+                    }
+
+                    // นับสถิติปัญหาแยกตามโซนพื้นที่
                     var summaryText = String(rec.issueSummary || "");
                     ALL_POINTS.forEach(function(pt) {
                         if (summaryText.indexOf("#" + pt.id + " ") !== -1 || summaryText.indexOf(pt.title) !== -1) {
@@ -1036,7 +1066,18 @@
                     });
                 });
 
-                // รวบรวมรายชื่อวันที่ที่มีประวัติทั้งหมดเพื่อทำตัวเลือกในตัวกรอง
+                var maxRoundIssue = 1;
+                ROUNDS.forEach(function(r) {
+                    if (roundIssueCounts[r] > maxRoundIssue) maxRoundIssue = roundIssueCounts[r];
+                });
+
+                var maxZoneIssue = Math.max(
+                    zoneIssueCounts["1 FLOOR"] || 0,
+                    zoneIssueCounts["2 FLOOR"] || 0,
+                    zoneIssueCounts["OUTDOOR"] || 0,
+                    1
+                );
+
                 var dateSet = {};
                 records.forEach(function(r) {
                     if (r.date) dateSet[r.date] = true;
@@ -1049,6 +1090,10 @@
                     totalNormal: totalNormal,
                     totalIssue: totalIssue,
                     zoneIssueCounts: zoneIssueCounts,
+                    maxZoneIssue: maxZoneIssue,
+                    roundIssueCounts: roundIssueCounts,
+                    roundInspectCounts: roundInspectCounts,
+                    maxRoundIssue: maxRoundIssue,
                     availableDates: availableDates
                 };
             }, [records, dashDateFilter, dashIssueOnly]);
@@ -1134,7 +1179,6 @@
 
                 // TAB 1: หน้าตรวจจุดตรวจ 46 จุด (สแกนสด)
                 tab === "inspect" && React.createElement("div", { className: "space-y-4" },
-                    // แถบติดตาม Real-Time ประจำวัน
                     React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
                         React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
                             React.createElement("div", { className: "flex items-center gap-2" },
@@ -1473,7 +1517,7 @@
                     })
                 ),
 
-                // TAB 3: หน้า Dashboard สรุปสถิติ กราฟแยกตามโซน และประวัติทั้งหมด
+                // TAB 3: หน้า Dashboard สรุปสถิติ กราฟแยกตาม 5 รอบตรวจ + แยกตามโซน และประวัติทั้งหมด
                 tab === "dashboard" && React.createElement("div", { className: "space-y-4" },
                     // แถบควบคุมตัวกรองและปุ่ม Export Excel / PDF
                     React.createElement("section", { className: "no-print bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3" },
@@ -1535,31 +1579,71 @@
                         )
                     ),
 
-                    // กราฟวิเคราะห์สถิติปัญหาแยกตามโซน (1 FLOOR / 2 FLOOR / OUTDOOR)
-                    React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
-                        React.createElement("h3", { className: "font-bold text-sm text-slate-900" }, "📈 กราฟวิเคราะห์สถิติปัญหาแยกตามโซนพื้นที่ (Zone Analytics)"),
-                        React.createElement("div", { className: "space-y-3 pt-1" },
-                            [
-                                { label: "1 FLOOR (15 จุดตรวจ)", key: "1 FLOOR", color: "bg-sky-500" },
-                                { label: "2 FLOOR (21 จุดตรวจ)", key: "2 FLOOR", color: "bg-amber-500" },
-                                { label: "OUTDOOR (10 จุดตรวจ)", key: "OUTDOOR", color: "bg-rose-500" }
-                            ].map(function(z) {
-                                var count = dashboardStats.zoneIssueCounts[z.key] || 0;
-                                var maxRef = Math.max(dashboardStats.totalIssue, 1);
-                                var pct = Math.min(100, Math.round((count / maxRef) * 100));
-                                return React.createElement("div", { key: z.key, className: "space-y-1 text-xs" },
-                                    React.createElement("div", { className: "flex justify-between font-bold" },
-                                        React.createElement("span", { className: "text-slate-700" }, z.label),
-                                        React.createElement("span", { className: count > 0 ? "text-rose-600" : "text-slate-500" }, "พบปัญหา " + count + " ครั้ง")
-                                    ),
-                                    React.createElement("div", { className: "w-full h-3 bg-slate-100 rounded-full overflow-hidden" },
-                                        React.createElement("div", {
-                                            style: { width: (count > 0 ? Math.max(pct, 6) : 0) + "%" },
-                                            className: "h-full rounded-full transition-all " + z.color
-                                        })
-                                    )
-                                );
-                            })
+                    // กราฟวิเคราะห์ 2 คอลัมน์: ซ้าย = แยกตามรอบตรวจทั้ง 5 รอบ | ขวา = แยกตามโซนพื้นที่
+                    React.createElement("section", { className: "grid grid-cols-1 lg:grid-cols-2 gap-4" },
+                        // กราฟที่ 1: สรุปจำนวนปัญหาแยกตามรอบตรวจทั้ง 5 รอบ
+                        React.createElement("div", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
+                            React.createElement("div", { className: "flex items-center justify-between border-b border-slate-100 pb-2" },
+                                React.createElement("h3", { className: "font-bold text-sm text-slate-900" }, "🕒 กราฟสรุปปัญหาแยกตามรอบตรวจทั้ง 5 รอบ"),
+                                React.createElement("span", { className: "text-[11px] font-semibold text-slate-400" }, "รวม " + dashboardStats.totalIssue + " จุด")
+                            ),
+                            React.createElement("div", { className: "space-y-3 pt-1" },
+                                ROUND_CHART_META.map(function(rm) {
+                                    var issueCnt = dashboardStats.roundIssueCounts[rm.key] || 0;
+                                    var checkCnt = dashboardStats.roundInspectCounts[rm.key] || 0;
+                                    var pct = Math.min(100, Math.round((issueCnt / dashboardStats.maxRoundIssue) * 100));
+                                    return React.createElement("div", { key: rm.key, className: "space-y-1 text-xs" },
+                                        React.createElement("div", { className: "flex items-center justify-between gap-2 font-bold" },
+                                            React.createElement("div", { className: "flex items-center gap-1.5 min-w-0" },
+                                                React.createElement("span", { className: "text-slate-800 truncate" }, rm.label),
+                                                React.createElement("span", { className: "px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold shrink-0" }, "ตรวจ " + checkCnt + " ครั้ง")
+                                            ),
+                                            React.createElement("span", { className: "shrink-0 " + (issueCnt > 0 ? "text-rose-600" : "text-slate-500") }, "พบปัญหา " + issueCnt + " จุด")
+                                        ),
+                                        React.createElement("div", { className: "w-full h-3 bg-slate-100 rounded-full overflow-hidden" },
+                                            React.createElement("div", {
+                                                style: { width: (issueCnt > 0 ? Math.max(pct, 6) : 0) + "%" },
+                                                className: "h-full rounded-full transition-all duration-300 " + rm.color
+                                            })
+                                        )
+                                    );
+                                })
+                            )
+                        ),
+
+                        // กราฟที่ 2: สรุปจำนวนปัญหาแยกตามโซนพื้นที่
+                        React.createElement("div", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3 flex flex-col justify-between" },
+                            React.createElement("div", { className: "space-y-3" },
+                                React.createElement("div", { className: "flex items-center justify-between border-b border-slate-100 pb-2" },
+                                    React.createElement("h3", { className: "font-bold text-sm text-slate-900" }, "📈 กราฟวิเคราะห์สถิติปัญหาแยกตามโซนพื้นที่"),
+                                    React.createElement("span", { className: "text-[11px] font-semibold text-slate-400" }, "3 โซนหลัก")
+                                ),
+                                React.createElement("div", { className: "space-y-4 pt-1" },
+                                    [
+                                        { label: "1 FLOOR (15 จุดตรวจ)", key: "1 FLOOR", color: "bg-sky-500" },
+                                        { label: "2 FLOOR (21 จุดตรวจ)", key: "2 FLOOR", color: "bg-amber-500" },
+                                        { label: "OUTDOOR (10 จุดตรวจ)", key: "OUTDOOR", color: "bg-rose-500" }
+                                    ].map(function(z) {
+                                        var count = dashboardStats.zoneIssueCounts[z.key] || 0;
+                                        var pct = Math.min(100, Math.round((count / dashboardStats.maxZoneIssue) * 100));
+                                        return React.createElement("div", { key: z.key, className: "space-y-1.5 text-xs" },
+                                            React.createElement("div", { className: "flex justify-between font-bold" },
+                                                React.createElement("span", { className: "text-slate-800" }, z.label),
+                                                React.createElement("span", { className: count > 0 ? "text-rose-600" : "text-slate-500" }, "พบปัญหา " + count + " ครั้ง")
+                                            ),
+                                            React.createElement("div", { className: "w-full h-3.5 bg-slate-100 rounded-full overflow-hidden" },
+                                                React.createElement("div", {
+                                                    style: { width: (count > 0 ? Math.max(pct, 6) : 0) + "%" },
+                                                    className: "h-full rounded-full transition-all duration-300 " + z.color
+                                                })
+                                            )
+                                        );
+                                    })
+                                )
+                            ),
+                            React.createElement("p", { className: "text-[11px] text-slate-400 pt-2 border-t border-slate-100" },
+                                "* ความยาวแถบกราฟคำนวณเทียบจากค่าสูงสุดในช่วงวันที่เลือก"
+                            )
                         )
                     ),
 
