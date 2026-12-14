@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>F-30 MALL Safety Patrol</title>
+    <title>F-30 Mall LP_CPM - Safety Patrol System</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -24,6 +24,12 @@
     <script>
         // URL ของ Google Apps Script Web App ที่ Deploy แล้ว
         var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycby-WQEXh95A7M9f-sQiU7NBOEX3Ngu-xmexvGdh-BlBuF9wr-BEaLWZgWYJqbdYo43prA/exec";
+
+        // ชื่อไฟล์รูปภาพโลโก้ที่อัปโหลดไว้ใน GitHub โฟลเดอร์เดียวกับ index.html
+        var APP_LOGO_URL = "logo.jpg";
+
+        // รหัสผ่านแอดมินสำหรับปลดล็อกดู/พิมพ์ป้าย QR Code
+        var ADMIN_QR_PASSWORD = "F30ADMIN";
 
         var useState = React.useState;
         var useEffect = React.useEffect;
@@ -174,7 +180,6 @@
             });
         }
 
-        // ไอคอนกล้อง SVG
         function CameraIcon(props) {
             var cls = props.className || "w-4 h-4";
             return React.createElement("svg", {
@@ -189,6 +194,140 @@
             },
                 React.createElement("path", { d: "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" }),
                 React.createElement("circle", { cx: "12", cy: "13", r: "3" })
+            );
+        }
+
+        function LockIcon(props) {
+            var cls = props.className || "w-4 h-4";
+            return React.createElement("svg", {
+                xmlns: "http://www.w3.org/2000/svg",
+                viewBox: "0 0 24 24",
+                fill: "none",
+                stroke: "currentColor",
+                strokeWidth: "2.2",
+                strokeLinecap: "round",
+                strokeLinejoin: "round",
+                className: cls
+            },
+                React.createElement("rect", { width: "18", height: "11", x: "3", y: "11", rx: "2", ry: "2" }),
+                React.createElement("path", { d: "M7 11V7a5 5 0 0 1 10 0v4" })
+            );
+        }
+
+        // โลโก้รูปเจ้าหน้าที่รักษาความปลอดภัยแทนไอคอนโล่
+        function BrandLogoBadge() {
+            var imgErrorState = useState(false);
+            var imgError = imgErrorState[0];
+            var setImgError = imgErrorState[1];
+
+            return React.createElement("div", {
+                className: "w-12 h-12 rounded-2xl overflow-hidden bg-slate-950 border border-slate-700 shadow-inner flex items-center justify-center shrink-0"
+            },
+                !imgError
+                    ? React.createElement("img", {
+                        src: APP_LOGO_URL,
+                        alt: "F-30 Mall LP_CPM Logo",
+                        onError: function() { setImgError(true); },
+                        className: "w-full h-full object-cover object-top"
+                    })
+                    : React.createElement("span", { className: "text-2xl" }, "👮‍♂️")
+            );
+        }
+
+        function AdminAuthModal(props) {
+            var isOpen = props.isOpen;
+            var onClose = props.onClose;
+            var onSuccess = props.onSuccess;
+
+            var pwdState = useState("");
+            var pwd = pwdState[0];
+            var setPwd = pwdState[1];
+
+            var showPwdState = useState(false);
+            var showPwd = showPwdState[0];
+            var setShowPwd = showPwdState[1];
+
+            var errState = useState("");
+            var errText = errState[0];
+            var setErrText = errState[1];
+
+            useEffect(function() {
+                if (isOpen) {
+                    setPwd("");
+                    setErrText("");
+                    setShowPwd(false);
+                }
+            }, [isOpen]);
+
+            if (!isOpen) return null;
+
+            function handleVerify(e) {
+                if (e) e.preventDefault();
+                if (pwd.trim() === ADMIN_QR_PASSWORD) {
+                    setPwd("");
+                    setErrText("");
+                    onSuccess();
+                } else {
+                    setErrText("รหัสผ่านแอดมินไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง");
+                }
+            }
+
+            return React.createElement("div", {
+                className: "fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+            },
+                React.createElement("form", {
+                    onSubmit: handleVerify,
+                    className: "max-w-sm w-full bg-white rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4"
+                },
+                    React.createElement("div", { className: "flex items-center justify-between border-b border-slate-100 pb-3" },
+                        React.createElement("div", { className: "flex items-center gap-2.5" },
+                            React.createElement("div", { className: "p-2.5 rounded-xl bg-amber-100 text-amber-700" },
+                                React.createElement(LockIcon, { className: "w-5 h-5" })
+                            ),
+                            React.createElement("div", null,
+                                React.createElement("h3", { className: "font-bold text-sm text-slate-900" }, "ยืนยันสิทธิ์แอดมิน (Admin Only)"),
+                                React.createElement("p", { className: "text-[11px] text-slate-500" }, "ล็อกหน้าป้าย QR Code เพื่อป้องกันการสแกนจากหน้าจอ")
+                            )
+                        ),
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: onClose,
+                            className: "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold"
+                        }, "✕")
+                    ),
+
+                    React.createElement("div", { className: "space-y-1.5" },
+                        React.createElement("label", { className: "block text-xs font-bold text-slate-700" }, "กรอกรหัสผ่านแอดมิน"),
+                        React.createElement("div", { className: "relative" },
+                            React.createElement("input", {
+                                type: showPwd ? "text" : "password",
+                                autoFocus: true,
+                                placeholder: "ใส่รหัสผ่านแอดมิน...",
+                                value: pwd,
+                                onChange: function(e) { setPwd(e.target.value); setErrText(""); },
+                                className: "w-full border border-slate-300 rounded-xl px-3.5 py-2.5 pr-16 text-sm font-bold focus:outline-none focus:border-amber-500"
+                            }),
+                            React.createElement("button", {
+                                type: "button",
+                                onClick: function() { setShowPwd(!showPwd); },
+                                className: "absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold text-slate-500 hover:text-slate-800"
+                            }, showPwd ? "ซ่อน" : "แสดง")
+                        ),
+                        errText && React.createElement("p", { className: "text-xs font-bold text-rose-600 pt-1" }, errText)
+                    ),
+
+                    React.createElement("div", { className: "flex items-center justify-end gap-2 pt-1" },
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: onClose,
+                            className: "px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                        }, "ยกเลิก"),
+                        React.createElement("button", {
+                            type: "submit",
+                            className: "px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-bold shadow"
+                        }, "🔓 ปลดล็อกเปิดป้าย QR")
+                    )
+                )
             );
         }
 
@@ -335,6 +474,14 @@
             var tab = tabState[0];
             var setTab = tabState[1];
 
+            var adminUnlockedState = useState(false);
+            var isAdminUnlocked = adminUnlockedState[0];
+            var setIsAdminUnlocked = adminUnlockedState[1];
+
+            var adminModalState = useState(false);
+            var adminModalOpen = adminModalState[0];
+            var setAdminModalOpen = adminModalState[1];
+
             var inspectorState = useState(INSPECTORS[0].name);
             var inspectorName = inspectorState[0];
             var setInspectorName = inspectorState[1];
@@ -416,6 +563,22 @@
                     total: ALL_POINTS.length
                 };
             }, [checklist]);
+
+            function handleSwitchTab(nextTab) {
+                if (nextTab === "qr") {
+                    if (isAdminUnlocked) {
+                        setTab("qr");
+                    } else {
+                        setAdminModalOpen(true);
+                    }
+                    return;
+                }
+                setIsAdminUnlocked(false);
+                setTab(nextTab);
+                if (nextTab === "history") {
+                    fetchDashboardData(false);
+                }
+            }
 
             function fetchDashboardData(silent) {
                 if (!silent) setLoadingDashboard(true);
@@ -695,31 +858,34 @@
             }, [liveRounds]);
 
             return React.createElement("div", { className: "max-w-5xl mx-auto p-3 sm:p-4 space-y-4" },
-                // แถบเมนูด้านบน
-                React.createElement("header", { className: "no-print bg-slate-900 text-white rounded-2xl p-4 shadow flex flex-wrap items-center justify-between gap-3" },
-                    React.createElement("div", null,
-                        React.createElement("div", { className: "flex items-center gap-2" },
-                            React.createElement("h1", { className: "font-bold text-lg text-amber-400" }, "🛡️ F-30 MALL Safety Patrol"),
-                            syncing && React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold animate-pulse" }, "กำลังซิงค์ข้อมูล...")
-                        ),
-                        React.createElement("p", { className: "text-xs text-slate-300" }, "สแกน QR Code ประจำจุดทั้ง 46 จุด • บันทึกและเช็คสถานะ Real-Time")
+                // แถบ Header ด้านบน (รูปเจ้าหน้าที่รักษาความปลอดภัยแทนโล่ + F-30 Mall LP_CPM)
+                React.createElement("header", { className: "no-print bg-[#0f172a] text-white rounded-2xl p-4 shadow-md flex flex-wrap items-center justify-between gap-3" },
+                    React.createElement("div", { className: "flex items-center gap-3.5" },
+                        React.createElement(BrandLogoBadge, null),
+                        React.createElement("div", null,
+                            React.createElement("div", { className: "flex items-center gap-2" },
+                                React.createElement("h1", { className: "font-extrabold text-lg sm:text-xl tracking-tight text-white leading-tight" }, "F-30 Mall LP_CPM"),
+                                syncing && React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold animate-pulse" }, "กำลังซิงค์...")
+                            ),
+                            React.createElement("p", { className: "text-xs text-slate-400 font-medium" }, "Safety Patrol System")
+                        )
                     ),
                     React.createElement("div", { className: "flex flex-wrap gap-2" },
                         React.createElement("button", {
                             type: "button",
-                            onClick: function() { setTab("inspect"); },
+                            onClick: function() { handleSwitchTab("inspect"); },
                             className: "px-3 py-2 rounded-xl text-xs font-bold " + (tab === "inspect" ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700")
                         }, "📷 ตรวจจุดตรวจ"),
                         React.createElement("button", {
                             type: "button",
-                            onClick: function() { setTab("history"); fetchDashboardData(false); },
+                            onClick: function() { handleSwitchTab("history"); },
                             className: "px-3 py-2 rounded-xl text-xs font-bold " + (tab === "history" ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700")
                         }, "📊 ประวัติการตรวจ (" + records.length + ")"),
                         React.createElement("button", {
                             type: "button",
-                            onClick: function() { setTab("qr"); },
-                            className: "px-3 py-2 rounded-xl text-xs font-bold " + (tab === "qr" ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-200 hover:bg-slate-700")
-                        }, "🖨️ ป้าย QR")
+                            onClick: function() { handleSwitchTab("qr"); },
+                            className: "px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 " + (tab === "qr" && isAdminUnlocked ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-amber-300 hover:bg-slate-700")
+                        }, isAdminUnlocked ? "🔓 ป้าย QR (แอดมิน)" : "🔒 ป้าย QR (แอดมิน)")
                     )
                 ),
 
@@ -765,7 +931,7 @@
                     )
                 ),
 
-                // แถบติดตาม Real-Time ประจำวัน (ทุกคนเปิดลิงก์เดียวกันดูได้ทันที)
+                // แถบติดตาม Real-Time ประจำวัน
                 tab !== "qr" && React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
                     React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
                         React.createElement("div", { className: "flex items-center gap-2" },
@@ -817,7 +983,7 @@
                                 ),
                                 live && React.createElement("button", {
                                     type: "button",
-                                    onClick: function() { setTab("inspect"); loadLiveRoundIntoWorkspace(live); },
+                                    onClick: function() { handleSwitchTab("inspect"); loadLiveRoundIntoWorkspace(live); },
                                     className: "w-full py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800"
                                 }, isCompleted ? "👁️ ดูข้อมูลรอบนี้" : "📲 ดึงข้อมูลตรวจต่อ")
                             );
@@ -827,7 +993,6 @@
 
                 // TAB 1: หน้าตรวจจุดตรวจ 46 จุด
                 tab === "inspect" && React.createElement("div", { className: "space-y-4" },
-                    // กล่องความคืบหน้า + 4 การ์ดสีพาสเทลตามภาพ
                     React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
                         React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
                             React.createElement("div", null,
@@ -868,7 +1033,7 @@
                         )
                     ),
 
-                    // แถบค้นหาและปุ่มเลือกโซนตามภาพ
+                    // แถบค้นหาและปุ่มเลือกโซน
                     React.createElement("section", { className: "bg-white rounded-2xl p-3 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2" },
                         React.createElement("input", {
                             type: "text",
@@ -934,22 +1099,16 @@
                                                     )
                                                 )
                                             ),
-                                            // ปุ่มกล้องสแกน QR ประจำจุดตรวจทุกจุด
                                             React.createElement("button", {
                                                 type: "button",
                                                 onClick: function() { setTargetPoint(pt); setScannerOpen(true); },
-                                                className: "px-3.5 py-2 rounded-xl font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition active:scale-95 " + (
-                                                    isScanned
-                                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                                        : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                                )
+                                                className: "px-3.5 py-2 rounded-xl font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm transition active:scale-95 bg-emerald-600 hover:bg-emerald-700 text-white"
                                             },
                                                 React.createElement(CameraIcon, { className: "w-4 h-4" }),
                                                 React.createElement("span", null, isScanned ? "สแกนแล้ว ✓" : "สแกน QR")
                                             )
                                         ),
 
-                                        // ส่วนเลือก ปกติ / พบปัญหา และถ่ายรูปปัญหาหลังสแกนจุดนี้แล้ว
                                         isScanned && React.createElement("div", { className: "space-y-2 pt-2.5 border-t border-slate-200/80 text-xs" },
                                             React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
                                                 React.createElement("button", {
@@ -1080,20 +1239,51 @@
                         )
                 ),
 
-                // TAB 3: พิมพ์ป้าย QR Code ทั้ง 46 จุด
-                tab === "qr" && React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4" },
-                    React.createElement("div", { className: "no-print flex items-center justify-between" },
-                        React.createElement("h2", { className: "font-bold text-sm" }, "ป้าย QR Code ทั้ง 46 จุดตรวจ"),
-                        React.createElement("button", {
-                            type: "button",
-                            onClick: function() { window.print(); },
-                            className: "px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
-                        }, "🖨️ พิมพ์หน้านี้")
-                    ),
-                    React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" },
-                        ALL_POINTS.map(function(pt) { return React.createElement(QRCodeLabel, { key: pt.id, point: pt }); })
-                    )
+                // TAB 3: พิมพ์ป้าย QR Code ทั้ง 46 จุด (แสดงเฉพาะเมื่อแอดมินปลดล็อกแล้วเท่านั้น)
+                tab === "qr" && (
+                    isAdminUnlocked
+                        ? React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4" },
+                            React.createElement("div", { className: "no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3" },
+                                React.createElement("div", { className: "flex items-center gap-2" },
+                                    React.createElement("span", { className: "px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold" }, "🔓 ปลดล็อกสิทธิ์แอดมินแล้ว"),
+                                    React.createElement("h2", { className: "font-bold text-sm text-slate-900" }, "ป้าย QR Code ทั้ง 46 จุดตรวจ")
+                                ),
+                                React.createElement("div", { className: "flex items-center gap-2" },
+                                    React.createElement("button", {
+                                        type: "button",
+                                        onClick: function() { setIsAdminUnlocked(false); setTab("inspect"); },
+                                        className: "px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold"
+                                    }, "🔒 ล็อกหน้านี้"),
+                                    React.createElement("button", {
+                                        type: "button",
+                                        onClick: function() { window.print(); },
+                                        className: "px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                                    }, "🖨️ พิมพ์ป้ายทั้งหมด")
+                                )
+                            ),
+                            React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" },
+                                ALL_POINTS.map(function(pt) { return React.createElement(QRCodeLabel, { key: pt.id, point: pt }); })
+                            )
+                        )
+                        : React.createElement("section", { className: "bg-white rounded-2xl p-8 shadow-sm border border-slate-200 text-center space-y-3" },
+                            React.createElement("p", { className: "font-bold text-sm text-slate-800" }, "🔒 หน้าป้าย QR Code ถูกล็อกไว้สำหรับแอดมินเท่านั้น"),
+                            React.createElement("button", {
+                                type: "button",
+                                onClick: function() { setAdminModalOpen(true); },
+                                className: "px-4 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold"
+                            }, "🔑 กรอกรหัสผ่านแอดมิน")
+                        )
                 ),
+
+                React.createElement(AdminAuthModal, {
+                    isOpen: adminModalOpen,
+                    onClose: function() { setAdminModalOpen(false); },
+                    onSuccess: function() {
+                        setAdminModalOpen(false);
+                        setIsAdminUnlocked(true);
+                        setTab("qr");
+                    }
+                }),
 
                 React.createElement(LiveScannerModal, {
                     isOpen: scannerOpen,
