@@ -1,918 +1,1091 @@
 <!DOCTYPE html>
-<html class="">
-    <head>
-        <meta charset="utf-8">
-        <title>F-30 MALL LP_CPM</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-        <!-- ไลบรารีสำหรับอ่านและถอดรหัส QR Code จากภาพถ่าย -->
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
-        <script>
-            if (!window.React || !window.ReactDOM) {
-               throw new Error('React or ReactDOM not loaded');
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>F-30 MALL Safety Patrol</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { background-color: #ffffff !important; color: #000000 !important; }
+            .no-print { display: none !important; }
+            .page-break-inside-avoid { page-break-inside: avoid !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen">
+    <div id="root"></div>
+
+    <script>
+        // ใส่ URL ของ Google Apps Script Web App ที่ Deploy แล้ว
+        var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycby-WQEXh95A7M9f-sQiU7NBOEX3Ngu-xmexvGdh-BlBuF9wr-BEaLWZgWYJqbdYo43prA/exec";
+
+        var useState = React.useState;
+        var useEffect = React.useEffect;
+        var useRef = React.useRef;
+        var useMemo = React.useMemo;
+
+        var CHECKPOINT_ZONES = [
+            {
+                id: "zone_1f",
+                shortName: "1",
+                name: "1 FLOOR (15 จุดตรวจ)",
+                points: [
+                    { id: 1, title: "FHC Loading", code: "SAFETY-CHK-01" },
+                    { id: 2, title: "ประตูหนีไฟแคนทีน", code: "SAFETY-CHK-02" },
+                    { id: 3, title: "EE ลิฟต์ Staff", code: "SAFETY-CHK-03" },
+                    { id: 4, title: "AHU Stock Diff", code: "SAFETY-CHK-04" },
+                    { id: 5, title: "หน้าห้องการเงิน", code: "SAFETY-CHK-05" },
+                    { id: 6, title: "หลังตู้ Cosmetic Fa (Jubilee)", code: "SAFETY-CHK-06" },
+                    { id: 7, title: "EE-AHU Stock Men's", code: "SAFETY-CHK-07" },
+                    { id: 8, title: "ATM", code: "SAFETY-CHK-08" },
+                    { id: 9, title: "ประตู Auto door Power Buy", code: "SAFETY-CHK-09" },
+                    { id: 10, title: "ลานโปรโมชั่น 1 (KFC)", code: "SAFETY-CHK-10" },
+                    { id: 11, title: "ประตู Auto door KFC", code: "SAFETY-CHK-11" },
+                    { id: 12, title: "FHC ลานโปรโมชั่น (TOPS)", code: "SAFETY-CHK-12" },
+                    { id: 13, title: "ประตู Auto Door TOPS", code: "SAFETY-CHK-13" },
+                    { id: 14, title: "FHC 2 TOPS", code: "SAFETY-CHK-14" },
+                    { id: 15, title: "ห้องระบบ TOPS", code: "SAFETY-CHK-15" }
+                ]
+            },
+            {
+                id: "zone_2f",
+                shortName: "2",
+                name: "2 FLOOR (21 จุดตรวจ)",
+                points: [
+                    { id: 16, title: "Generator Room", code: "SAFETY-CHK-16" },
+                    { id: 17, title: "ประตูหนีไฟ Chiller", code: "SAFETY-CHK-17" },
+                    { id: 18, title: "EE.หน้าห้อง I Care", code: "SAFETY-CHK-18" },
+                    { id: 19, title: "AHU หน้าแคนทีน", code: "SAFETY-CHK-19" },
+                    { id: 20, title: "หลังร้านแคนทีน (ห้องปรุง)", code: "SAFETY-CHK-20" },
+                    { id: 21, title: "FHC Just Buy", code: "SAFETY-CHK-21" },
+                    { id: 22, title: "FHC เครื่องครัว", code: "SAFETY-CHK-22" },
+                    { id: 23, title: "AHU Stock Small App", code: "SAFETY-CHK-23" },
+                    { id: 24, title: "EE.Stock Small App", code: "SAFETY-CHK-24" },
+                    { id: 25, title: "FHC หน้าห้องน้ำ Food Park", code: "SAFETY-CHK-25" },
+                    { id: 26, title: "Food Park", code: "SAFETY-CHK-26" },
+                    { id: 27, title: "FHC The Cara Clinic", code: "SAFETY-CHK-27" },
+                    { id: 28, title: "FHC True", code: "SAFETY-CHK-28" },
+                    { id: 29, title: "ร้าน BANANA", code: "SAFETY-CHK-29" },
+                    { id: 30, title: "ร้าน TRIPLE PHONE", code: "SAFETY-CHK-30" },
+                    { id: 31, title: "FHC J-mart", code: "SAFETY-CHK-31" },
+                    { id: 32, title: "FHC Playland", code: "SAFETY-CHK-32" },
+                    { id: 33, title: "ทางเดินโรงภาพยนตร์ 1", code: "SAFETY-CHK-33" },
+                    { id: 34, title: "ทางเดินโรงภาพยนตร์ 2", code: "SAFETY-CHK-34" },
+                    { id: 35, title: "FHC SSP", code: "SAFETY-CHK-35" },
+                    { id: 36, title: "ห้องน้ำลูกค้า Work Shop", code: "SAFETY-CHK-36" }
+                ]
+            },
+            {
+                id: "zone_outdoor",
+                shortName: "OUTDOOR",
+                name: "OUTDOOR (10 จุดตรวจ)",
+                points: [
+                    { id: 37, title: "ห้องเก็บถังแก๊ส", code: "SAFETY-CHK-37" },
+                    { id: 38, title: "Fire Pump Room", code: "SAFETY-CHK-38" },
+                    { id: 39, title: "Reuse Room", code: "SAFETY-CHK-39" },
+                    { id: 40, title: "Tower Sing", code: "SAFETY-CHK-40" },
+                    { id: 41, title: "ป้าย SSP (ริมถนนเลี่ยงเมือง)", code: "SAFETY-CHK-41" },
+                    { id: 42, title: "ศาลพระพรหม", code: "SAFETY-CHK-42" },
+                    { id: 43, title: "เสากล้องโค้งท็อปส์", code: "SAFETY-CHK-43" },
+                    { id: 44, title: "ประตูทางออก 1 (รพ.ชัยภูมิ-ราม)", code: "SAFETY-CHK-44" },
+                    { id: 45, title: "ตู้แดงลานจอดจุด VIP PARKING", code: "SAFETY-CHK-45" },
+                    { id: 46, title: "จุดตรวจภายนอกอาคารเพิ่มเติม", code: "SAFETY-CHK-46" }
+                ]
             }
-            window.React = React;
-            window.ReactDOM = ReactDOM;
-            window.createPortal = ReactDOM.createPortal;
-        </script>
-        <style>
-            @media print {
-                @page { size: A4 portrait; margin: 10mm; }
-                body { background-color: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                header, .no-print, button, input, select { display: none !important; }
-                .print-container { display: block !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
-                .page-break-after { page-break-after: always; }
-                .page-break-inside-avoid { page-break-inside: avoid !important; }
-            }
-        </style>
-    </head>
-    <body class="bg-slate-100 text-slate-800 font-sans">
-        <div id="root"></div>
+        ];
 
-        <script>
-            const { useState, useEffect, useRef, useMemo, createElement, Fragment } = React;
+        var ALL_POINTS = CHECKPOINT_ZONES.reduce(function(acc, z) {
+            return acc.concat(z.points);
+        }, []);
 
-            const loadQRCodeLibrary = () => {
-                if (window.QRCode) return Promise.resolve(window.QRCode);
-                return new Promise((resolve, reject) => {
-                    const script = document.createElement("script");
-                    script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
-                    script.async = true;
-                    script.onload = () => window.QRCode ? resolve(window.QRCode) : reject(new Error("QR Error"));
-                    script.onerror = () => reject(new Error("QR Error"));
-                    document.head.appendChild(script);
-                });
-            };
+        var INSPECTORS = [
+            { name: "ทิพย์อัปษร", position: "จป.วิชาชีพ" },
+            { name: "พรพรม", position: "DM LP" },
+            { name: "ณัฐวุฒิ", position: "Senior LP" },
+            { name: "ณัฐกร", position: "LP" },
+            { name: "ประเสริฐ", position: "LP" },
+            { name: "อานนท์", position: "LP" },
+            { name: "อรัญ", position: "LP" },
+            { name: "ชนะชัย", position: "DM FM" },
+            { name: "ธิติพงษ์", position: "FM" },
+            { name: "ชัชวาล", position: "FM" }
+        ];
 
-            function QRCodeLabel({ point }) {
-                const qrRef = useRef(null);
-                const qrTextValue = `F30MALL_${point.code}`;
+        var ROUNDS = [
+            "รอบที่ 1 (เช้า)",
+            "รอบที่ 2 (บ่าย)",
+            "รอบที่ 3 (เย็น)",
+            "รอบที่ 4 (ดึก)"
+        ];
 
-                useEffect(() => {
-                    let cancelled = false;
-                    loadQRCodeLibrary().then((QRCodeLib) => {
-                        if (cancelled || !qrRef.current) return;
-                        qrRef.current.innerHTML = "";
-                        new QRCodeLib(qrRef.current, {
-                            text: qrTextValue,
-                            width: 130,
-                            height: 130,
-                            colorDark: "#000000",
-                            colorLight: "#ffffff",
-                            correctLevel: QRCodeLib.CorrectLevel.M
-                        });
-                    }).catch(() => {});
-                    return () => { cancelled = true; };
-                }, [qrTextValue]);
+        function getTodayStr() {
+            var d = new Date();
+            var yyyy = d.getFullYear();
+            var mm = String(d.getMonth() + 1).padStart(2, "0");
+            var dd = String(d.getDate()).padStart(2, "0");
+            return yyyy + "-" + mm + "-" + dd;
+        }
 
-                return createElement("div", { 
-                    className: "bg-white border-2 border-slate-900 rounded-xl p-3 flex flex-col items-center justify-between text-center shadow-sm page-break-inside-avoid" 
-                },
-                    createElement("div", { className: "w-full bg-slate-900 text-white py-1 px-1 rounded font-bold text-[11px] mb-2 truncate" }, point.code),
-                    createElement("div", { className: "bg-slate-50 p-2 rounded-lg border border-slate-200 flex items-center justify-center" },
-                        createElement("div", { ref: qrRef })
-                    ),
-                    createElement("div", { className: "mt-2 w-full" },
-                        createElement("p", { className: "text-xs font-bold text-slate-800 line-clamp-1" }, point.title),
-                        createElement("span", { className: "inline-block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mt-0.5" }, "จุดตรวจที่ #", point.id)
-                    )
-                );
-            }
-
-            const CHECKPOINT_ZONES = [
-                {
-                    id: "zone_1f",
-                    name: "1 FLOOR (15 จุดตรวจ)",
-                    points: [
-                        { id: 1, title: "FHC Loading", code: "SAFETY-CHK-01" },
-                        { id: 2, title: "ประตูหนีไฟแคนทีน", code: "SAFETY-CHK-02" },
-                        { id: 3, title: "EE ลิฟต์ Staff", code: "SAFETY-CHK-03" },
-                        { id: 4, title: "AHU Stock Diff", code: "SAFETY-CHK-04" },
-                        { id: 5, title: "หน้าห้องการเงิน", code: "SAFETY-CHK-05" },
-                        { id: 6, title: "หลังตู้ Cosmetic Fa (Jubilee)", code: "SAFETY-CHK-06" },
-                        { id: 7, title: "EE-AHU Stock Men's", code: "SAFETY-CHK-07" },
-                        { id: 8, title: "ATM", code: "SAFETY-CHK-08" },
-                        { id: 9, title: "ประตู Auto door Power Buy", code: "SAFETY-CHK-09" },
-                        { id: 10, title: "ลานโปรโมชั่น 1 (KFC)", code: "SAFETY-CHK-10" },
-                        { id: 11, title: "ประตู Auto door KFC", code: "SAFETY-CHK-11" },
-                        { id: 12, title: "FHC ลานโปรโมชั่น (TOPS)", code: "SAFETY-CHK-12" },
-                        { id: 13, title: "ประตู Auto Door TOPS", code: "SAFETY-CHK-13" },
-                        { id: 14, title: "FHC 2 TOPS", code: "SAFETY-CHK-14" },
-                        { id: 15, title: "ห้องระบบ TOPS", code: "SAFETY-CHK-15" }
-                    ]
-                },
-                {
-                    id: "zone_2f",
-                    name: "2 FLOOR (21 จุดตรวจ)",
-                    points: [
-                        { id: 16, title: "Generator Room", code: "SAFETY-CHK-16" },
-                        { id: 17, title: "ประตูหนีไฟ Chiller", code: "SAFETY-CHK-17" },
-                        { id: 18, title: "EE.หน้าห้อง I Care", code: "SAFETY-CHK-18" },
-                        { id: 19, title: "AHU หน้าแคนทีน", code: "SAFETY-CHK-19" },
-                        { id: 20, title: "หลังร้านแคนทีน (ห้องปรุง)", code: "SAFETY-CHK-20" },
-                        { id: 21, title: "FHC Just Buy", code: "SAFETY-CHK-21" },
-                        { id: 22, title: "FHC เครื่องครัว", code: "SAFETY-CHK-22" },
-                        { id: 23, title: "AHU Stock Small App", code: "SAFETY-CHK-23" },
-                        { id: 24, title: "EE.Stock Small App", code: "SAFETY-CHK-24" },
-                        { id: 25, title: "FHC หน้าห้องน้ำ Food Park", code: "SAFETY-CHK-25" },
-                        { id: 26, title: "Food Park", code: "SAFETY-CHK-26" },
-                        { id: 27, title: "FHC The Cara Clinic", code: "SAFETY-CHK-27" },
-                        { id: 28, title: "FHC True", code: "SAFETY-CHK-28" },
-                        { id: 29, title: "ร้าน BANANA", code: "SAFETY-CHK-29" },
-                        { id: 30, title: "ร้าน TRIPLE PHONE", code: "SAFETY-CHK-30" },
-                        { id: 31, title: "FHC J-mart", code: "SAFETY-CHK-31" },
-                        { id: 32, title: "FHC Playland", code: "SAFETY-CHK-32" },
-                        { id: 33, title: "ทางเดินโรงภาพยนตร์ 1", code: "SAFETY-CHK-33" },
-                        { id: 34, title: "ทางเดินโรงภาพยนตร์ 2", code: "SAFETY-CHK-34" },
-                        { id: 35, title: "FHC SSP", code: "SAFETY-CHK-35" },
-                        { id: 36, title: "ห้องน้ำลูกค้า Work Shop", code: "SAFETY-CHK-36" }
-                    ]
-                },
-                {
-                    id: "zone_outdoor",
-                    name: "OUTDOOR (10 จุดตรวจ)",
-                    points: [
-                        { id: 37, title: "ห้องเก็บถังแก๊ส", code: "SAFETY-CHK-37" },
-                        { id: 38, title: "Fire Pump Room", code: "SAFETY-CHK-38" },
-                        { id: 39, title: "Reuse Room", code: "SAFETY-CHK-39" },
-                        { id: 40, title: "Tower Sing", code: "SAFETY-CHK-40" },
-                        { id: 41, title: "ป้าย SSP (ริมถนนเลี่ยงเมือง)", code: "SAFETY-CHK-41" },
-                        { id: 42, title: "ศาลพระพรหม", code: "SAFETY-CHK-42" },
-                        { id: 43, title: "เสากล้องโค้งท็อปส์", code: "SAFETY-CHK-43" },
-                        { id: 44, title: "ประตูทางออก 1 (รพ.ชัยภูมิ-ราม)", code: "SAFETY-CHK-44" },
-                        { id: 45, title: "ตู้แดงลานจอดจุด VIP PARKING", code: "SAFETY-CHK-45" },
-                        { id: 46, title: "จุดตรวจภายนอกอาคารเพิ่มเติม", code: "SAFETY-CHK-46" }
-                    ]
+        function matchPointFromQR(rawText) {
+            if (!rawText) return null;
+            var cleaned = String(rawText).trim().toUpperCase();
+            for (var i = 0; i < ALL_POINTS.length; i++) {
+                var p = ALL_POINTS[i];
+                var fullCode = ("F30MALL_" + p.code).toUpperCase();
+                var shortCode = p.code.toUpperCase();
+                if (cleaned === fullCode || cleaned === shortCode || cleaned.indexOf(shortCode) !== -1) {
+                    return p;
                 }
-            ];
+            }
+            return null;
+        }
 
-            const INSPECTORS = [
-                { name: "ทิพย์อัปษร", position: "จป.วิชาชีพ" },
-                { name: "พรพรม", position: "DM LP" },
-                { name: "ณัฐวุฒิ", position: "Senior LP" },
-                { name: "ณัฐกร", position: "LP" },
-                { name: "ประเสริฐ", position: "LP" },
-                { name: "อานนท์", position: "LP" },
-                { name: "อรัญ", position: "LP" },
-                { name: "ชนะชัย", position: "DM FM" },
-                { name: "ธิติพงษ์", position: "FM" },
-                { name: "ชัชวาล", position: "FM" }
-            ];
-
-            function App() {
-                const [activeTab, setActiveTab] = useState("inspect"); 
-                const [isAdminUnlocked, setIsAdminUnlocked] = useState(false); 
-                const [showPasswordModal, setShowPasswordModal] = useState(false); 
-                const [inputPassword, setInputPassword] = useState(""); 
-                const [passwordError, setPasswordError] = useState(false); 
-                const [isScanning, setIsScanning] = useState(false);
-                const [showQRScanner, setShowQRScanner] = useState(false);
-                const qrScannerRef = useRef(null);
-                const qrScanLockRef = useRef(false);
-
-                const handleTabClick = (tabName) => {
-                    if (tabName === "qrgenerator") {
-                        if (isAdminUnlocked) {
-                            setActiveTab("qrgenerator");
-                        } else {
-                            setInputPassword("");
-                            setPasswordError(false);
-                            setShowPasswordModal(true);
+        function compressImageFile(file, maxWidth, quality) {
+            return new Promise(function(resolve, reject) {
+                var reader = new FileReader();
+                reader.onload = function(event) {
+                    var img = new Image();
+                    img.onload = function() {
+                        var width = img.width;
+                        var height = img.height;
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
                         }
-                    } else {
-                        setActiveTab(tabName);
-                    }
-                };
-
-                const handleVerifyPassword = (e) => {
-                    e.preventDefault();
-                    if (inputPassword === "admin1234") {
-                        setIsAdminUnlocked(true);
-                        setShowPasswordModal(false);
-                        setActiveTab("qrgenerator");
-                    } else {
-                        setPasswordError(true);
-                    }
-                };
-
-                const [inspectorInfo, setInspectorInfo] = useState({
-                    name: "ทิพย์อัปษร",
-                    position: "จป.วิชาชีพ",
-                    date: new Date().toISOString().split("T")[0],
-                    shift: "รอบที่ 1 14.00 น. LP"
-                });
-
-                const [savedReports, setSavedReports] = useState(() => {
-                    try {
-                        const local = localStorage.getItem("safety_patrol_history_v9");
-                        return local ? JSON.parse(local) : {};
-                    } catch (e) {
-                        return {};
-                    }
-                });
-
-                const currentReportKey = `${inspectorInfo.date}_${inspectorInfo.shift}`;
-
-                const [checklist, setChecklist] = useState(() => {
-                    try {
-                        const local = localStorage.getItem("safety_patrol_history_v9");
-                        if (local) {
-                            const history = JSON.parse(local);
-                            const key = `${new Date().toISOString().split("T")[0]}_รอบที่ 1 14.00 น. LP`;
-                            if (history[key]) return history[key];
-                        }
-                    } catch (e) {}
-
-                    const initial = {};
-                    CHECKPOINT_ZONES.forEach(zone => {
-                        zone.points.forEach(p => {
-                            initial[p.id] = { isScanned: false, scanTimestamp: null, status: "pending", note: "", image: null };
-                        });
-                    });
-                    return initial;
-                });
-
-                useEffect(() => {
-                    if (savedReports[currentReportKey]) {
-                        setChecklist(savedReports[currentReportKey]);
-                    } else {
-                        const fresh = {};
-                        CHECKPOINT_ZONES.forEach(zone => {
-                            zone.points.forEach(p => {
-                                fresh[p.id] = { isScanned: false, scanTimestamp: null, status: "pending", note: "", image: null };
-                            });
-                        });
-                        setChecklist(fresh);
-                    }
-                }, [inspectorInfo.date, inspectorInfo.shift]);
-
-                const updateChecklistAndSave = (updater) => {
-                    setChecklist(prev => {
-                        const next = typeof updater === 'function' ? updater(prev) : updater;
-                        const updatedReports = { ...savedReports, [currentReportKey]: next };
-                        setSavedReports(updatedReports);
-                        try {
-                            localStorage.setItem("safety_patrol_history_v9", JSON.stringify(updatedReports));
-                        } catch (e) {}
-                        return next;
-                    });
-                };
-
-                const [selectedHistoryKey, setSelectedHistoryKey] = useState("");
-                
-                const historyKeys = useMemo(() => {
-                    return Object.keys(savedReports).sort().reverse();
-                }, [savedReports]);
-
-                const [searchTerm, setSearchTerm] = useState("");
-                const [selectedZone, setSelectedZone] = useState("all");
-                const [highlightPointId, setHighlightPointId] = useState(null);
-
-                const allPoints = useMemo(() => CHECKPOINT_ZONES.flatMap(z => z.points), []);
-
-                // ปิดกล้องอัตโนมัติเมื่อออกจากหน้าเว็บ/Component ถูกถอดออก
-                useEffect(() => {
-                    return () => {
-                        const scanner = qrScannerRef.current;
-                        qrScannerRef.current = null;
-                        if (scanner) {
-                            scanner.stop().catch(() => {}).finally(() => {
-                                try { scanner.clear(); } catch (e) {}
-                            });
-                        }
+                        var canvas = document.createElement("canvas");
+                        canvas.width = width;
+                        canvas.height = height;
+                        var ctx = canvas.getContext("2d");
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL("image/jpeg", quality));
                     };
-                }, []);
-
-                // ฟังก์ชันประมวลผลเมื่อถอดรหัส QR Code สำเร็จ
-                const handleScannedResult = (rawText) => {
-                    let cleanedCode = rawText.trim();
-                    if (cleanedCode.startsWith("F30MALL_")) {
-                        cleanedCode = cleanedCode.replace("F30MALL_", "");
-                    }
-
-                    const matched = allPoints.find(p => p.code.toLowerCase() === cleanedCode.toLowerCase());
-                    if (matched) {
-                        const now = new Date();
-                        const timeStr = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-                        
-                        updateChecklistAndSave(prev => ({
-                            ...prev,
-                            [matched.id]: {
-                                ...prev[matched.id],
-                                isScanned: true,
-                                scanTimestamp: timeStr,
-                                status: "normal"
-                            }
-                        }));
-
-                        setActiveTab("inspect");
-                        setHighlightPointId(matched.id);
-                        alert(`✓ สแกนสำเร็จ ณ จุดตรวจจริง: #${matched.id} (${matched.title} - ${matched.code})`);
-                        
-                        setTimeout(() => {
-                            const el = document.getElementById(`point-card-${matched.id}`);
-                            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        }, 300);
-                    } else {
-                        alert(`❌ QR Code ไม่ถูกต้องหรือไม่อยู่ในระบบ: "${rawText}"`);
-                    }
+                    img.onerror = function() { reject(new Error("อ่านไฟล์ภาพไม่สำเร็จ")); };
+                    img.src = event.target.result;
                 };
+                reader.onerror = function() { reject(new Error("เปิดไฟล์ภาพไม่สำเร็จ")); };
+                reader.readAsDataURL(file);
+            });
+        }
 
-                // เปิดกล้องจริงเพื่อสแกน QR Code แบบ Live
-                const stopQRScanner = async () => {
-                    const scanner = qrScannerRef.current;
-                    qrScannerRef.current = null;
-                    qrScanLockRef.current = false;
-                    setIsScanning(false);
-                    setShowQRScanner(false);
+        function QRCodeLabel(props) {
+            var point = props.point;
+            var qrRef = useRef(null);
+            var qrTextValue = "F30MALL_" + point.code;
 
-                    if (scanner) {
+            useEffect(function() {
+                if (!qrRef.current || !window.QRCode) return;
+                qrRef.current.innerHTML = "";
+                new window.QRCode(qrRef.current, {
+                    text: qrTextValue,
+                    width: 120,
+                    height: 120,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: window.QRCode.CorrectLevel.M
+                });
+            }, [qrTextValue]);
+
+            return React.createElement("div", {
+                className: "bg-white border-2 border-slate-900 rounded-xl p-3 flex flex-col items-center justify-between text-center page-break-inside-avoid"
+            },
+                React.createElement("div", { className: "w-full bg-slate-900 text-white py-1 px-2 rounded font-bold text-xs mb-2 truncate" }, point.code),
+                React.createElement("div", { ref: qrRef, className: "p-1 bg-white" }),
+                React.createElement("div", { className: "mt-2 w-full" },
+                    React.createElement("p", { className: "text-xs font-bold text-slate-900 line-clamp-1" }, point.title),
+                    React.createElement("span", { className: "text-[10px] text-slate-500 font-semibold" }, "จุดตรวจที่ #" + point.id)
+                )
+            );
+        }
+
+        function LiveScannerModal(props) {
+            var isOpen = props.isOpen;
+            var onClose = props.onClose;
+            var onScanned = props.onScanned;
+            var targetPoint = props.targetPoint;
+
+            var errorState = useState("");
+            var errorMsg = errorState[0];
+            var setErrorMsg = errorState[1];
+
+            var scannerRef = useRef(null);
+
+            function stopScanner() {
+                var qr = scannerRef.current;
+                scannerRef.current = null;
+                if (!qr) return Promise.resolve();
+                return Promise.resolve()
+                    .then(function() {
+                        if (qr.isScanning) return qr.stop();
+                    })
+                    .then(function() {
+                        return qr.clear();
+                    })
+                    .catch(function() {});
+            }
+
+            useEffect(function() {
+                if (!isOpen) {
+                    stopScanner();
+                    return;
+                }
+
+                setErrorMsg("");
+                var cancelled = false;
+
+                var timer = setTimeout(function() {
+                    if (cancelled || !window.Html5Qrcode) return;
+                    stopScanner().then(function() {
+                        if (cancelled) return;
                         try {
-                            const state = scanner.getState();
-                            if (state === 2 || state === 3) {
-                                await scanner.stop();
-                            }
-                        } catch (e) {}
-                        try { scanner.clear(); } catch (e) {}
-                    }
-                };
-
-                const startQRScanner = async () => {
-                    if (!window.Html5Qrcode) {
-                        alert("ยังโหลดระบบกล้อง QR ไม่เสร็จ กรุณารอสักครู่แล้วลองใหม่");
-                        return;
-                    }
-
-                    if (!window.isSecureContext && location.hostname !== "localhost") {
-                        alert("❌ กล้องต้องทำงานผ่าน HTTPS เท่านั้น กรุณาเปิด Web App ที่เป็นลิงก์ https:// โดยตรง");
-                        return;
-                    }
-
-                    // ป้องกันการเปิดกล้องซ้อนกัน
-                    if (qrScannerRef.current) {
-                        await stopQRScanner();
-                    }
-
-                    setShowQRScanner(true);
-                    setIsScanning(true);
-                    qrScanLockRef.current = false;
-
-                    // รอ DOM ของกล่องกล้องถูกสร้างก่อนเริ่ม scanner
-                    setTimeout(async () => {
-                        try {
-                            const reader = document.getElementById("qr-camera-reader");
-                            if (!reader) throw new Error("ไม่พบพื้นที่กล้อง");
-
-                            const scanner = new Html5Qrcode("qr-camera-reader");
-                            qrScannerRef.current = scanner;
-
-                            await scanner.start(
+                            var qr = new window.Html5Qrcode("live-qr-reader");
+                            scannerRef.current = qr;
+                            qr.start(
                                 { facingMode: "environment" },
-                                {
-                                    fps: 10,
-                                    qrbox: { width: 260, height: 260 },
-                                    aspectRatio: 1.0,
-                                    disableFlip: false
+                                { fps: 15, qrbox: { width: 240, height: 240 } },
+                                function(decodedText) {
+                                    stopScanner().then(function() {
+                                        onScanned(decodedText);
+                                    });
                                 },
-                                async (decodedText) => {
-                                    // QR เดิมอาจถูกอ่านซ้ำหลายครั้งในเสี้ยววินาที
-                                    if (qrScanLockRef.current) return;
-                                    qrScanLockRef.current = true;
-
-                                    await stopQRScanner();
-                                    handleScannedResult(decodedText);
-                                },
-                                () => {}
-                            );
-                        } catch (error) {
-                            qrScannerRef.current = null;
-                            setIsScanning(false);
-                            setShowQRScanner(false);
-
-                            let message = "ไม่สามารถเปิดกล้องได้";
-                            const text = String(error || "");
-                            if (/permission|notallowed|denied/i.test(text)) {
-                                message += "\n\nกรุณาอนุญาต Camera ให้ Safari/Chrome แล้วลองใหม่";
-                            } else if (/secure|https/i.test(text)) {
-                                message += "\n\nกรุณาเปิดระบบผ่าน HTTPS โดยตรง";
-                            }
-                            alert("❌ " + message);
-                        }
-                    }, 120);
-                };
-
-                const handleImageUpload = (pointId, e) => {
-                    const file = e.target.files[0];
-                    if (file) {
-                        const reader = new FileReader();
-                        reader.onloadend = () => {
-                            updateChecklistAndSave(prev => ({
-                                ...prev,
-                                [pointId]: { ...prev[pointId], image: reader.result }
-                            }));
-                        };
-                        reader.readAsDataURL(file);
-                    }
-                };
-
-                const handleSubmitInspection = () => {
-                    if (stats.scannedCount === 0) { alert("⚠️ ยังไม่มีการสแกนตรวจจุดใดเลยครับ"); return; }
-                    alert("✅ บันทึกและจัดเก็บประวัติรอบนี้เรียบร้อยแล้ว!");
-                    setActiveTab("dashboard");
-                    window.scrollTo(0, 0);
-                };
-
-                const handleStartNewRound = () => {
-                    const confirmNew = window.confirm("ต้องการเปิดฟอร์มสำหรับ 'ตรวจรอบใหม่' ใช่หรือไม่?");
-                    if (confirmNew) {
-                        const fresh = {};
-                        CHECKPOINT_ZONES.forEach(zone => {
-                            zone.points.forEach(p => {
-                                fresh[p.id] = { isScanned: false, scanTimestamp: null, status: "pending", note: "", image: null };
+                                function() {}
+                            ).catch(function(err) {
+                                var detail = err && err.message ? err.message : String(err);
+                                setErrorMsg("ไม่สามารถเปิดกล้องได้ (" + detail + ") กรุณาเปิดผ่าน Chrome หรือ Safari และกดอนุญาตกล้อง");
                             });
-                        });
-                        setChecklist(fresh);
-                        setActiveTab("inspect");
-                        window.scrollTo(0, 0);
-                    }
-                };
-
-                const handleExportExcel = (targetChecklist = checklist, targetShift = inspectorInfo.shift, targetDate = inspectorInfo.date) => {
-                    let csvContent = "\uFEFFลำดับ,รหัสจุดตรวจ,ชื่อจุดตรวจ,สถานะ,เวลาสแกน QR,หมายเหตุ,รูปภาพหลักฐาน\n";
-                    allPoints.forEach(p => {
-                        const item = targetChecklist[p.id] || { isScanned: false, status: "pending", note: "", image: null };
-                        const statusText = item.isScanned ? (item.status === "issue" ? "พบปัญหา" : "ปกติ") : "ยังไม่สแกน";
-                        const timeText = item.scanTimestamp || "-";
-                        const noteText = (item.note || "-").replace(/"/g, '""');
-                        const imgText = item.image ? "มีรูปภาพแนบ" : "-";
-                        csvContent += `"#${p.id}","${p.code}","${p.title}","${statusText}","${timeText}","${noteText}","${imgText}"\n`;
+                        } catch (err) {
+                            var detail2 = err && err.message ? err.message : String(err);
+                            setErrorMsg("เริ่มกล้องไม่สำเร็จ (" + detail2 + ")");
+                        }
                     });
-                    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.setAttribute("href", url);
-                    link.setAttribute("download", `Safety_Patrol_${targetShift}_${targetDate}.csv`);
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
+                }, 100);
+
+                return function() {
+                    cancelled = true;
+                    clearTimeout(timer);
+                    stopScanner();
                 };
+            }, [isOpen]);
 
-                const handleExportAllShiftsExcel = () => {
-                    const activeReportKey = selectedHistoryKey || currentReportKey;
-                    const targetDate = activeReportKey.split("_")[0] || inspectorInfo.date;
-                    const matchingKeys = Object.keys(savedReports).filter(k => k.startsWith(targetDate));
+            if (!isOpen) return null;
 
-                    if (matchingKeys.length === 0) {
-                        alert(`❌ ไม่พบข้อมูลการตรวจของวันที่ ${targetDate}`);
-                        return;
-                    }
-
-                    let csvContent = "\uFEFFรอบการตรวจ (Shift),ลำดับ,รหัสจุดตรวจ,ชื่อจุดตรวจ,สถานะ,เวลาสแกน QR,หมายเหตุ,รูปภาพหลักฐาน\n";
-                    matchingKeys.forEach(key => {
-                        const shiftName = key.split("_").slice(1).join("_");
-                        const reportData = savedReports[key];
-                        allPoints.forEach(p => {
-                            const item = reportData[p.id] || { isScanned: false, status: "pending", note: "", image: null };
-                            const statusText = item.isScanned ? (item.status === "issue" ? "พบปัญหา" : "ปกติ") : "ยังไม่สแกน";
-                            const timeText = item.scanTimestamp || "-";
-                            const noteText = (item.note || "-").replace(/"/g, '""');
-                            const imgText = item.image ? "มีรูปภาพแนบ" : "-";
-                            csvContent += `"${shiftName}","#${p.id}","${p.code}","${p.title}","${statusText}","${timeText}","${noteText}","${imgText}"\n`;
-                        });
-                    });
-
-                    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.setAttribute("href", url);
-                    link.setAttribute("download", `Safety_Patrol_ALL_SHIFTS_${targetDate}.csv`);
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                };
-
-                const stats = useMemo(() => {
-                    let normal = 0, issue = 0, scannedCount = 0;
-                    Object.values(checklist).forEach(item => {
-                        if (item.isScanned) scannedCount++;
-                        if (item.status === "normal") normal++;
-                        else if (item.status === "issue") issue++;
-                    });
-                    return { total: 46, normal, issue, pending: 46 - scannedCount, scannedCount };
-                }, [checklist]);
-
-                const filteredZones = useMemo(() => {
-                    return CHECKPOINT_ZONES.map(zone => {
-                        if (selectedZone !== "all" && zone.id !== selectedZone) return null;
-                        const matchingPoints = zone.points.filter(point => {
-                            const matchesSearch = searchTerm === "" || point.title.toLowerCase().includes(searchTerm.toLowerCase()) || point.code.toLowerCase().includes(searchTerm.toLowerCase());
-                            return matchesSearch;
-                        });
-                        if (matchingPoints.length === 0) return null;
-                        return { ...zone, points: matchingPoints };
-                    }).filter(Boolean);
-                }, [selectedZone, searchTerm, checklist]);
-
-                const issuePoints = useMemo(() => allPoints.filter(p => checklist[p.id]?.isScanned && checklist[p.id]?.status === "issue"), [allPoints, checklist]);
-                const completionPercentage = stats.total > 0 ? Math.round((stats.scannedCount / stats.total) * 100) : 0;
-
-                return createElement("div", { className: "min-h-screen bg-slate-100 text-slate-800 flex flex-col font-sans pb-12 relative" },
-                    
-                    // Container สำรองสำหรับระบบ QR เดิม (ไม่ใช้ scanFile แล้ว)
-                    createElement("div", { id: "hidden-qr-reader", style: { display: "none" } }),
-
-                    // หน้าต่างกล้อง Live QR สำหรับ iPhone / Android
-                    showQRScanner && createElement("div", { className: "fixed inset-0 z-[100] bg-black no-print flex flex-col", role: "dialog", "aria-modal": "true" },
-                        createElement("div", { className: "flex items-center justify-between px-4 py-4 bg-slate-950 text-white" },
-                            createElement("div", null,
-                                createElement("div", { className: "font-bold text-base" }, "📷 สแกน QR Code จุดตรวจ"),
-                                createElement("div", { className: "text-[11px] text-slate-300 mt-0.5" }, "ใช้กล้องหลัง • เล็ง QR ให้อยู่ในกรอบ")
+            return React.createElement("div", {
+                className: "fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4"
+            },
+                React.createElement("div", {
+                    className: "max-w-md w-full bg-slate-900 text-white border border-slate-800 rounded-2xl p-4 space-y-3 shadow-2xl"
+                },
+                    React.createElement("div", { className: "flex items-center justify-between border-b border-slate-800 pb-2" },
+                        React.createElement("div", null,
+                            React.createElement("h3", { className: "font-bold text-sm text-amber-400" },
+                                targetPoint ? "📷 สแกนจุดที่ #" + targetPoint.id : "📷 สแกนป้าย QR Code"
                             ),
-                            createElement("button", { type: "button", onClick: stopQRScanner, className: "px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm" }, "ปิด")
+                            targetPoint && React.createElement("p", { className: "text-xs text-slate-200 font-semibold" }, targetPoint.title + " (" + targetPoint.code + ")")
                         ),
-                        createElement("div", { className: "flex-1 flex flex-col items-center justify-center px-4 bg-black" },
-                            createElement("div", { id: "qr-camera-reader", className: "w-full max-w-md overflow-hidden rounded-2xl bg-slate-900 border-2 border-white/20", style: { minHeight: "320px" } }),
-                            createElement("div", { className: "mt-4 text-center text-white" },
-                                createElement("p", { className: "font-bold text-sm" }, "เล็งกล้องไปที่ QR Code ประจำจุด"),
-                                createElement("p", { className: "text-xs text-slate-300 mt-1" }, "เมื่ออ่าน QR สำเร็จ ระบบจะบันทึกจุดตรวจให้อัตโนมัติ")
-                            ),
-                            createElement("div", { className: "mt-4 flex gap-2 text-[11px] text-slate-300" },
-                                createElement("span", { className: "px-3 py-1 rounded-full bg-white/10" }, "✓ QR จริง"),
-                                createElement("span", { className: "px-3 py-1 rounded-full bg-white/10" }, "✓ ไม่ต้องอัปโหลดรูป")
-                            )
-                        )
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { stopScanner().then(onClose); },
+                            className: "px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-bold"
+                        }, "✕ ปิด")
                     ),
+                    errorMsg && React.createElement("div", {
+                        className: "p-3 rounded-xl bg-rose-950 border border-rose-700 text-rose-200 text-xs"
+                    }, errorMsg),
+                    React.createElement("div", {
+                        id: "live-qr-reader",
+                        className: "w-full min-h-[280px] rounded-xl overflow-hidden bg-black border border-slate-700"
+                    }),
+                    React.createElement("p", { className: "text-center text-[11px] text-slate-400" }, "นำกล้องส่องไปที่ป้าย QR Code ระบบจะตรวจจับและปลดล็อกจุดตรวจทันที")
+                )
+            );
+        }
 
-                    showPasswordModal && createElement("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 no-print animate-fadeIn" },
-                        createElement("div", { className: "bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md p-6 overflow-hidden" },
-                            createElement("div", { className: "text-center mb-6" },
-                                createElement("div", { className: "w-12 h-12 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-bold" }, "🔒"),
-                                createElement("h3", { className: "text-lg font-bold text-slate-900" }, "ยืนยันสิทธิ์ผู้ดูแลระบบ (Admin)"),
-                                createElement("p", { className: "text-xs text-slate-500 mt-1" }, "กรุณากรอกรหัสผ่านเพื่อเข้าสู่หน้าจัดการป้าย QR Code")
-                            ),
-                            createElement("form", { onSubmit: handleVerifyPassword, className: "space-y-4" },
-                                createElement("div", null,
-                                    createElement("input", { 
-                                        type: "password", 
-                                        placeholder: "กรอกรหัสผ่าน Admin...", 
-                                        value: inputPassword, 
-                                        onChange: (e) => { setInputPassword(e.target.value); setPasswordError(false); },
-                                        autoFocus: true,
-                                        className: `w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm font-bold focus:outline-none focus:ring-2 ${passwordError ? 'border-rose-500 ring-rose-200' : 'border-slate-300 ring-amber-500'}` 
-                                    }),
-                                    passwordError && createElement("p", { className: "text-xs text-rose-600 mt-1.5 font-bold" }, "❌ รหัสผ่านไม่ถูกต้อง! กรุณาลองใหม่อีกครั้ง")
-                                ),
-                                createElement("div", { className: "flex gap-2 pt-2" },
-                                    createElement("button", { 
-                                        type: "button", 
-                                        onClick: () => setShowPasswordModal(false), 
-                                        className: "flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all" 
-                                    }, "ยกเลิก"),
-                                    createElement("button", { 
-                                        type: "submit", 
-                                        className: "flex-1 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-md transition-all" 
-                                    }, "ยืนยันเข้าสู่ระบบ")
+        function App() {
+            var todayStr = getTodayStr();
+            var tabState = useState("inspect");
+            var tab = tabState[0];
+            var setTab = tabState[1];
+
+            var inspectorState = useState(INSPECTORS[0].name);
+            var inspectorName = inspectorState[0];
+            var setInspectorName = inspectorState[1];
+
+            var roundState = useState(ROUNDS[0]);
+            var roundName = roundState[0];
+            var setRoundName = roundState[1];
+
+            var dateState = useState(todayStr);
+            var inspectDate = dateState[0];
+            var setInspectDate = dateState[1];
+
+            var checklistState = useState({});
+            var checklist = checklistState[0];
+            var setChecklist = checklistState[1];
+
+            var zoneFilterState = useState("ALL");
+            var zoneFilter = zoneFilterState[0];
+            var setZoneFilter = zoneFilterState[1];
+
+            var searchState = useState("");
+            var searchText = searchState[0];
+            var setSearchText = searchState[1];
+
+            var scannerOpenState = useState(false);
+            var scannerOpen = scannerOpenState[0];
+            var setScannerOpen = scannerOpenState[1];
+
+            var targetPointState = useState(null);
+            var targetPoint = targetPointState[0];
+            var setTargetPoint = targetPointState[1];
+
+            var submittingState = useState(false);
+            var submitting = submittingState[0];
+            var setSubmitting = submittingState[1];
+
+            var syncingState = useState(false);
+            var syncing = syncingState[0];
+            var setSyncing = syncingState[1];
+
+            var bannerState = useState(null);
+            var statusBanner = bannerState[0];
+            var setStatusBanner = bannerState[1];
+
+            // ข้อมูล Real-Time และ Record ย้อนหลังจาก Google Sheets
+            var liveRoundsState = useState([]);
+            var liveRounds = liveRoundsState[0];
+            var setLiveRounds = liveRoundsState[1];
+
+            var recordsState = useState([]);
+            var records = recordsState[0];
+            var setRecords = recordsState[1];
+
+            var lastFetchTimeState = useState("");
+            var lastFetchTime = lastFetchTimeState[0];
+            var setLastFetchTime = lastFetchTimeState[1];
+
+            var loadingDashboardState = useState(false);
+            var loadingDashboard = loadingDashboardState[0];
+            var setLoadingDashboard = loadingDashboardState[1];
+
+            var currentInspectorObj = useMemo(function() {
+                for (var i = 0; i < INSPECTORS.length; i++) {
+                    if (INSPECTORS[i].name === inspectorName) return INSPECTORS[i];
+                }
+                return { name: inspectorName, position: "LP" };
+            }, [inspectorName]);
+
+            var summary = useMemo(function() {
+                var vals = Object.keys(checklist).map(function(k) { return checklist[k]; });
+                var scannedCount = vals.filter(function(x) { return x && x.scanned; }).length;
+                var issueCount = vals.filter(function(x) { return x && x.scanned && x.status === "ISSUE"; }).length;
+                var normalCount = scannedCount - issueCount;
+                var remaining = ALL_POINTS.length - scannedCount;
+                return {
+                    scannedCount: scannedCount,
+                    normalCount: normalCount,
+                    issueCount: issueCount,
+                    remaining: remaining,
+                    total: ALL_POINTS.length
+                };
+            }, [checklist]);
+
+            // ดึงข้อมูล Real-Time Progress และ Record ย้อนหลังจาก Google Sheets
+            function fetchDashboardData(silent) {
+                if (!silent) setLoadingDashboard(true);
+                var url = GAS_WEB_APP_URL + "?action=GET_DASHBOARD&date=" + encodeURIComponent(inspectDate) + "&_t=" + Date.now();
+                fetch(url)
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        setLoadingDashboard(false);
+                        if (data && data.success) {
+                            setLiveRounds(data.liveRounds || []);
+                            setRecords(data.records || []);
+                            setLastFetchTime(data.serverTime || new Date().toLocaleTimeString("th-TH"));
+                        }
+                    })
+                    .catch(function() {
+                        setLoadingDashboard(false);
+                    });
+            }
+
+            // โหลดข้อมูลเมื่อเปิดเว็บ เปลี่ยนวันที่ และดึงซ้ำทุก 15 วินาทีเพื่ออัปเดต Real-Time
+            useEffect(function() {
+                fetchDashboardData(false);
+                var interval = setInterval(function() {
+                    fetchDashboardData(true);
+                }, 15000);
+                return function() { clearInterval(interval); };
+            }, [inspectDate]);
+
+            // ซิงค์สถานะการเดินตรวจ Real-Time ขึ้น Google Sheets ทันทีที่มีการสแกนหรือแก้ไข
+            function pushLiveProgressToSheet(nextChecklist, lastPointLabel) {
+                var vals = Object.keys(nextChecklist).map(function(k) { return nextChecklist[k]; });
+                var scannedCount = vals.filter(function(x) { return x && x.scanned; }).length;
+                var issueCount = vals.filter(function(x) { return x && x.scanned && x.status === "ISSUE"; }).length;
+                var normalCount = scannedCount - issueCount;
+
+                setSyncing(true);
+                fetch(GAS_WEB_APP_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        action: "SYNC_PROGRESS",
+                        payload: {
+                            scannedCount: scannedCount,
+                            totalPoints: ALL_POINTS.length,
+                            normalCount: normalCount,
+                            issueCount: issueCount,
+                            lastPointLabel: lastPointLabel || "-",
+                            status: scannedCount === ALL_POINTS.length ? "READY_TO_SUBMIT" : "IN_PROGRESS",
+                            checklist: nextChecklist,
+                            inspector: {
+                                date: inspectDate,
+                                round: roundName,
+                                shift: roundName,
+                                name: currentInspectorObj.name,
+                                position: currentInspectorObj.position
+                            }
+                        }
+                    })
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    setSyncing(false);
+                    // หากมีการอัปโหลดรูปภาพขึ้น Drive สำเร็จ ให้เก็บ photoUrl แทน photoBase64 ใน state
+                    if (data && data.uploadedPhotos) {
+                        var photoKeys = Object.keys(data.uploadedPhotos);
+                        if (photoKeys.length > 0) {
+                            setChecklist(function(prev) {
+                                var copy = {};
+                                Object.keys(prev).forEach(function(k) { copy[k] = prev[k]; });
+                                photoKeys.forEach(function(pid) {
+                                    if (copy[pid]) {
+                                        copy[pid] = Object.assign({}, copy[pid], {
+                                            photoUrl: data.uploadedPhotos[pid],
+                                            photoBase64: ""
+                                        });
+                                    }
+                                });
+                                return copy;
+                            });
+                        }
+                    }
+                    fetchDashboardData(true);
+                })
+                .catch(function() {
+                    setSyncing(false);
+                });
+            }
+
+            // ดึงข้อมูลของคนที่กำลังเดินตรวจค้างไว้มาดูหรือเดินตรวจต่อ
+            function loadLiveRoundIntoWorkspace(liveItem) {
+                if (!liveItem) return;
+                setRoundName(liveItem.round);
+                setChecklist(liveItem.checklist || {});
+                setStatusBanner({
+                    type: "success",
+                    text: "โหลดข้อมูลรอบ " + liveItem.round + " (ผู้ตรวจ: " + liveItem.inspector + " — สแกนแล้ว " + liveItem.scanned + "/46 จุด)"
+                });
+            }
+
+            function handleScanResult(decodedText) {
+                setScannerOpen(false);
+                var matched = matchPointFromQR(decodedText);
+                if (!matched) {
+                    setStatusBanner({ type: "error", text: 'ไม่พบรหัสจุดตรวจที่ตรงกันจาก QR: "' + decodedText + '"' });
+                    return;
+                }
+                if (targetPoint && targetPoint.id !== matched.id) {
+                    setStatusBanner({
+                        type: "error",
+                        text: "สแกนผิดจุด! กดสแกนจุดที่ #" + targetPoint.id + " (" + targetPoint.title + ") แต่ป้าย QR คือ #" + matched.id + " (" + matched.title + ")"
+                    });
+                    return;
+                }
+
+                var nowLabel = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+                var nextChecklist = {};
+                Object.keys(checklist).forEach(function(k) { nextChecklist[k] = checklist[k]; });
+                var existing = nextChecklist[matched.id] || {};
+                nextChecklist[matched.id] = {
+                    code: matched.code,
+                    title: matched.title,
+                    scanned: true,
+                    status: existing.status || "NORMAL",
+                    note: existing.note || "",
+                    photoBase64: existing.photoBase64 || "",
+                    photoUrl: existing.photoUrl || "",
+                    scannedAt: nowLabel
+                };
+
+                setChecklist(nextChecklist);
+                setStatusBanner({ type: "success", text: "สแกนจุดที่ #" + matched.id + " " + matched.title + " สำเร็จ (" + nowLabel + ")" });
+                setTargetPoint(null);
+
+                // ซิงค์ Real-Time ขึ้น Google Sheets ทันที
+                pushLiveProgressToSheet(nextChecklist, "#" + matched.id + " " + matched.title + " (" + nowLabel + ")");
+            }
+
+            function updatePointField(pointId, patch, shouldSync) {
+                var nextChecklist = {};
+                Object.keys(checklist).forEach(function(k) { nextChecklist[k] = checklist[k]; });
+                if (!nextChecklist[pointId] || !nextChecklist[pointId].scanned) return;
+
+                var updated = {};
+                Object.keys(nextChecklist[pointId]).forEach(function(k) { updated[k] = nextChecklist[pointId][k]; });
+                Object.keys(patch).forEach(function(k) { updated[k] = patch[k]; });
+                nextChecklist[pointId] = updated;
+
+                setChecklist(nextChecklist);
+                if (shouldSync) {
+                    pushLiveProgressToSheet(nextChecklist, "#" + pointId + " " + updated.title);
+                }
+            }
+
+            function setPointStatus(pointId, status) {
+                if (status === "NORMAL") {
+                    updatePointField(pointId, { status: "NORMAL", photoBase64: "", photoUrl: "" }, true);
+                } else {
+                    updatePointField(pointId, { status: "ISSUE" }, true);
+                }
+            }
+
+            function setPointNote(pointId, note) {
+                updatePointField(pointId, { note: note }, false);
+            }
+
+            function handlePhotoCapture(pointId, file) {
+                if (!file) return;
+                compressImageFile(file, 800, 0.6)
+                    .then(function(base64DataUrl) {
+                        var nextChecklist = {};
+                        Object.keys(checklist).forEach(function(k) { nextChecklist[k] = checklist[k]; });
+                        if (!nextChecklist[pointId]) return;
+                        nextChecklist[pointId] = Object.assign({}, nextChecklist[pointId], {
+                            status: "ISSUE",
+                            photoBase64: base64DataUrl
+                        });
+                        setChecklist(nextChecklist);
+                        setStatusBanner({ type: "success", text: "แนบรูปถ่ายจุดที่ #" + pointId + " และกำลังอัปโหลดขึ้น Google Drive..." });
+                        pushLiveProgressToSheet(nextChecklist, "#" + pointId + " " + nextChecklist[pointId].title + " (แนบรูปปัญหา)");
+                    })
+                    .catch(function(err) {
+                        setStatusBanner({ type: "error", text: "ไม่สามารถบันทึกรูปภาพได้: " + err.message });
+                    });
+            }
+
+            function removePointPhoto(pointId) {
+                updatePointField(pointId, { photoBase64: "", photoUrl: "" }, true);
+            }
+
+            function resetRound(nextRoundSuggestion) {
+                setChecklist({});
+                if (nextRoundSuggestion) {
+                    var idx = ROUNDS.indexOf(roundName);
+                    if (idx >= 0 && idx < ROUNDS.length - 1) {
+                        setRoundName(ROUNDS[idx + 1]);
+                    }
+                }
+            }
+
+            function handleSubmitRound() {
+                if (summary.scannedCount !== summary.total) {
+                    setStatusBanner({ type: "error", text: "ต้องสแกนให้ครบทั้ง 46 จุดก่อน (ปัจจุบัน " + summary.scannedCount + "/46)" });
+                    return;
+                }
+
+                var missingPhotoPoints = ALL_POINTS.filter(function(pt) {
+                    var item = checklist[pt.id];
+                    return item && item.status === "ISSUE" && !item.photoBase64 && !item.photoUrl;
+                });
+
+                if (missingPhotoPoints.length > 0) {
+                    var names = missingPhotoPoints.map(function(p) { return "#" + p.id + " " + p.title; }).join(", ");
+                    setStatusBanner({
+                        type: "error",
+                        text: "กรุณาถ่ายรูปจุดที่พบปัญหาให้ครบก่อนส่ง: " + names
+                    });
+                    return;
+                }
+
+                var payload = {
+                    reportKey: inspectDate + "_" + roundName + "_" + Date.now(),
+                    completedAt: new Date().toISOString(),
+                    totalPoints: summary.total,
+                    scannedCount: summary.scannedCount,
+                    normalCount: summary.normalCount,
+                    issueCount: summary.issueCount,
+                    checklist: checklist,
+                    inspector: {
+                        date: inspectDate,
+                        round: roundName,
+                        shift: roundName,
+                        name: currentInspectorObj.name,
+                        position: currentInspectorObj.position
+                    }
+                };
+
+                setSubmitting(true);
+                fetch(GAS_WEB_APP_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ action: "SAVE_INSPECTION", payload: payload })
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    setSubmitting(false);
+                    if (data && data.success) {
+                        setStatusBanner({ type: "success", text: data.message || "บันทึกผลการตรวจลง Google Sheets เรียบร้อยแล้ว" });
+                        resetRound(true);
+                        fetchDashboardData(false);
+                    } else {
+                        setStatusBanner({ type: "error", text: "บันทึกไม่สำเร็จ: " + ((data && data.message) || "ไม่ทราบสาเหตุ") });
+                    }
+                })
+                .catch(function(err) {
+                    setSubmitting(false);
+                    setStatusBanner({ type: "error", text: "เชื่อมต่อ Google Sheets ไม่สำเร็จ: " + (err && err.message ? err.message : "") });
+                });
+            }
+
+            // กรองโซนและค้นหาจุดตรวจ
+            var filteredZones = useMemo(function() {
+                var q = searchText.trim().toLowerCase();
+                return CHECKPOINT_ZONES
+                    .filter(function(z) { return zoneFilter === "ALL" || z.shortName === zoneFilter; })
+                    .map(function(z) {
+                        var pts = z.points.filter(function(pt) {
+                            if (!q) return true;
+                            return pt.title.toLowerCase().indexOf(q) !== -1 ||
+                                   pt.code.toLowerCase().indexOf(q) !== -1 ||
+                                   String(pt.id) === q;
+                        });
+                        return { id: z.id, name: z.name, points: pts };
+                    })
+                    .filter(function(z) { return z.points.length > 0; });
+            }, [zoneFilter, searchText]);
+
+            // Map สถานะ Real-Time ของแต่ละรอบในวันที่เลือก
+            var liveRoundMap = useMemo(function() {
+                var map = {};
+                liveRounds.forEach(function(item) {
+                    map[item.round] = item;
+                });
+                return map;
+            }, [liveRounds]);
+
+            return React.createElement("div", { className: "max-w-5xl mx-auto p-3 sm:p-4 space-y-4" },
+                // Header
+                React.createElement("header", { className: "no-print bg-slate-900 text-white rounded-2xl p-4 shadow flex flex-wrap items-center justify-between gap-3" },
+                    React.createElement("div", null,
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement("h1", { className: "font-bold text-lg text-amber-400" }, "🛡️ F-30 MALL Safety Patrol"),
+                            syncing && React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold animate-pulse" }, "กำลังซิงค์ข้อมูล...")
+                        ),
+                        React.createElement("p", { className: "text-xs text-slate-300" }, "ระบบสแกน QR 46 จุดตรวจ • ติดตาม Real-Time & บันทึก Google Sheets")
+                    ),
+                    React.createElement("div", { className: "flex flex-wrap gap-2" },
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { setTab("inspect"); },
+                            className: "px-3 py-2 rounded-xl text-xs font-bold " + (tab === "inspect" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-200 hover:bg-slate-700")
+                        }, "📷 ตรวจจุดตรวจ"),
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { setTab("history"); fetchDashboardData(false); },
+                            className: "px-3 py-2 rounded-xl text-xs font-bold " + (tab === "history" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-200 hover:bg-slate-700")
+                        }, "📊 ประวัติการตรวจ (" + records.length + ")"),
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { setTab("qr"); },
+                            className: "px-3 py-2 rounded-xl text-xs font-bold " + (tab === "qr" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-200 hover:bg-slate-700")
+                        }, "🖨️ ป้าย QR")
+                    )
+                ),
+
+                statusBanner && React.createElement("div", {
+                    className: "no-print p-3 rounded-xl text-xs font-bold flex items-center justify-between " + (
+                        statusBanner.type === "success"
+                            ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
+                            : "bg-rose-100 text-rose-900 border border-rose-300"
+                    )
+                },
+                    React.createElement("span", null, statusBanner.text),
+                    React.createElement("button", { type: "button", onClick: function() { setStatusBanner(null); }, className: "ml-3 underline" }, "ปิด")
+                ),
+
+                // แถบเลือกผู้ตรวจ / วันที่ / รอบการตรวจ (แสดงทั้งหน้าตรวจและหน้าประวัติ)
+                tab !== "qr" && React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3" },
+                    React.createElement("div", null,
+                        React.createElement("label", { className: "block text-xs font-bold text-slate-500 mb-1" }, "👤 ชื่อผู้ตรวจความปลอดภัย"),
+                        React.createElement("select", {
+                            value: inspectorName,
+                            onChange: function(e) { setInspectorName(e.target.value); },
+                            className: "w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800"
+                        }, INSPECTORS.map(function(ins) {
+                            return React.createElement("option", { key: ins.name, value: ins.name }, ins.name + " (" + ins.position + ")");
+                        }))
+                    ),
+                    React.createElement("div", null,
+                        React.createElement("label", { className: "block text-xs font-bold text-slate-500 mb-1" }, "📅 วันที่ตรวจ"),
+                        React.createElement("input", {
+                            type: "date",
+                            value: inspectDate,
+                            onChange: function(e) { setInspectDate(e.target.value); },
+                            className: "w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800"
+                        })
+                    ),
+                    React.createElement("div", null,
+                        React.createElement("label", { className: "block text-xs font-bold text-slate-500 mb-1" }, "🕒 รอบการตรวจ (Shift)"),
+                        React.createElement("select", {
+                            value: roundName,
+                            onChange: function(e) { setRoundName(e.target.value); },
+                            className: "w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-amber-700"
+                        }, ROUNDS.map(function(r) { return React.createElement("option", { key: r, value: r }, r); }))
+                    )
+                ),
+
+                // กล่องติดตามสถานะ Real-Time ประจำวัน (ทุกคนที่เข้าลิงก์จะเห็นสถานะทุกรอบทันที)
+                tab !== "qr" && React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
+                    React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                        React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" }),
+                            React.createElement("h2", { className: "font-bold text-sm text-slate-900" }, "📡 สถานะการตรวจ Real-Time วันที่ " + inspectDate),
+                            lastFetchTime && React.createElement("span", { className: "text-[11px] text-slate-400" }, "(อัปเดตล่าสุด " + lastFetchTime + ")")
+                        ),
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { fetchDashboardData(false); },
+                            className: "px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                        }, loadingDashboard ? "กำลังโหลด..." : "🔄 รีเฟรชสถานะ")
+                    ),
+                    React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" },
+                        ROUNDS.map(function(rName) {
+                            var live = liveRoundMap[rName];
+                            var isCompleted = live && live.status === "COMPLETED";
+                            var isInProgress = live && !isCompleted && live.scanned > 0;
+                            return React.createElement("div", {
+                                key: rName,
+                                className: "p-3 rounded-xl border text-xs flex flex-col justify-between gap-2 " + (
+                                    isCompleted
+                                        ? "bg-emerald-50 border-emerald-300"
+                                        : isInProgress
+                                            ? "bg-amber-50 border-amber-300"
+                                            : "bg-slate-50 border-slate-200"
                                 )
+                            },
+                                React.createElement("div", null,
+                                    React.createElement("div", { className: "flex items-center justify-between gap-1" },
+                                        React.createElement("span", { className: "font-bold text-slate-900" }, rName),
+                                        React.createElement("span", {
+                                            className: "px-2 py-0.5 rounded-full text-[10px] font-bold " + (
+                                                isCompleted
+                                                    ? "bg-emerald-600 text-white"
+                                                    : isInProgress
+                                                        ? "bg-amber-500 text-slate-950"
+                                                        : "bg-slate-200 text-slate-600"
+                                            )
+                                        }, isCompleted ? "✓ ครบแล้ว" : isInProgress ? "กำลังตรวจ" : "รอตรวจ")
+                                    ),
+                                    live
+                                        ? React.createElement("div", { className: "mt-1.5 space-y-0.5 text-[11px] text-slate-700" },
+                                            React.createElement("p", null, "ผู้ตรวจ: ", React.createElement("strong", null, live.inspector)),
+                                            React.createElement("p", null, "ความคืบหน้า: ", React.createElement("strong", null, live.scanned + "/" + live.total + " จุด"), " (พบปัญหา " + live.issue + ")"),
+                                            React.createElement("p", { className: "text-slate-500 truncate" }, "ล่าสุด: " + live.lastPoint)
+                                        )
+                                        : React.createElement("p", { className: "mt-2 text-[11px] text-slate-400" }, "ยังไม่มีผู้เริ่มสแกนรอบนี้")
+                                ),
+                                live && React.createElement("button", {
+                                    type: "button",
+                                    onClick: function() { setTab("inspect"); loadLiveRoundIntoWorkspace(live); },
+                                    className: "w-full py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800"
+                                }, isCompleted ? "👁️ ดูรายละเอียดจุดตรวจ" : "📲 ดึงข้อมูลรอบนี้มาดู/ตรวจต่อ")
+                            );
+                        })
+                    )
+                ),
+
+                // TAB 1: หน้าตรวจจุดตรวจ 46 จุด
+                tab === "inspect" && React.createElement("div", { className: "space-y-4" },
+                    // กล่องสรุปความคืบหน้าและปุ่มส่งผลรอบนี้
+                    React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
+                        React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                            React.createElement("div", null,
+                                React.createElement("h2", { className: "font-bold text-base text-slate-900" }, "ความคืบหน้า " + roundName),
+                                React.createElement("p", { className: "text-xs text-slate-500" }, "กดปุ่ม 📷 สแกน QR ที่การ์ดแต่ละจุดเพื่อปลดล็อกและบันทึกเวลาจริง")
+                            ),
+                            React.createElement("div", { className: "flex flex-wrap gap-2" },
+                                React.createElement("button", {
+                                    type: "button",
+                                    onClick: function() { resetRound(false); },
+                                    className: "px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs"
+                                }, "ล้างหน้าจอ"),
+                                React.createElement("button", {
+                                    type: "button",
+                                    disabled: submitting || summary.scannedCount !== summary.total,
+                                    onClick: handleSubmitRound,
+                                    className: "px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 text-white font-bold text-xs shadow"
+                                }, submitting ? "กำลังบันทึก..." : "✅ บันทึกส่งผลรอบนี้ (" + summary.scannedCount + "/46)")
+                            )
+                        ),
+                        React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center" },
+                            React.createElement("div", { className: "p-3 rounded-xl bg-sky-50 border border-sky-200" },
+                                React.createElement("p", { className: "text-xs font-bold text-sky-700" }, "สแกนแล้ว"),
+                                React.createElement("p", { className: "text-xl font-extrabold text-slate-900 mt-0.5" }, summary.scannedCount)
+                            ),
+                            React.createElement("div", { className: "p-3 rounded-xl bg-emerald-50 border border-emerald-200" },
+                                React.createElement("p", { className: "text-xs font-bold text-emerald-700" }, "ปกติ"),
+                                React.createElement("p", { className: "text-xl font-extrabold text-slate-900 mt-0.5" }, summary.normalCount)
+                            ),
+                            React.createElement("div", { className: "p-3 rounded-xl bg-rose-50 border border-rose-200" },
+                                React.createElement("p", { className: "text-xs font-bold text-rose-700" }, "พบปัญหา"),
+                                React.createElement("p", { className: "text-xl font-extrabold text-slate-900 mt-0.5" }, summary.issueCount)
+                            ),
+                            React.createElement("div", { className: "p-3 rounded-xl bg-amber-50 border border-amber-200" },
+                                React.createElement("p", { className: "text-xs font-bold text-amber-700" }, "คงเหลือ"),
+                                React.createElement("p", { className: "text-xl font-extrabold text-slate-900 mt-0.5" }, summary.remaining)
                             )
                         )
                     ),
 
-                    createElement("header", { className: "bg-slate-900 text-white sticky top-0 z-30 shadow-lg no-print" },
-                        createElement("div", { className: "max-w-7xl mx-auto px-4 py-3 flex items-center justify-between overflow-x-auto gap-4" },
-                            createElement("div", { className: "flex items-center space-x-3 shrink-0" },
-                                createElement("div", { className: "w-10 h-10 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-sm p-2" },
-                                    createElement("svg", { viewBox: "0 0 24 24", className: "w-full h-full fill-white" },
-                                        createElement("path", { d: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z" })
+                    // แถบค้นหาและเลือกโซน
+                    React.createElement("section", { className: "bg-white rounded-2xl p-3 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2" },
+                        React.createElement("input", {
+                            type: "text",
+                            placeholder: "🔍 ค้นหาชื่อจุดตรวจ หรือรหัส...",
+                            value: searchText,
+                            onChange: function(e) { setSearchText(e.target.value); },
+                            className: "flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-1.5 text-xs"
+                        }),
+                        React.createElement("div", { className: "flex flex-wrap gap-1.5" },
+                            [
+                                { key: "ALL", label: "ทุกโซน" },
+                                { key: "1", label: "1" },
+                                { key: "2", label: "2" },
+                                { key: "OUTDOOR", label: "OUTDOOR" }
+                            ].map(function(btn) {
+                                return React.createElement("button", {
+                                    key: btn.key,
+                                    type: "button",
+                                    onClick: function() { setZoneFilter(btn.key); },
+                                    className: "px-3 py-1.5 rounded-full text-xs font-bold " + (
+                                        zoneFilter === btn.key
+                                            ? "bg-slate-900 text-white"
+                                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                                     )
-                                ),
-                                createElement("div", null,
-                                    createElement("h1", { className: "text-base font-bold text-white flex items-center gap-2" }, "F-30 Mall LP_CPM"),
-                                    createElement("p", { className: "text-[10px] text-slate-400" }, "Safety Patrol System")
-                                )
-                            ),
-                            createElement("div", { className: "flex space-x-1 bg-slate-800 p-1 rounded-xl border border-slate-700 shrink-0" },
-                                createElement("button", { onClick: () => handleTabClick("inspect"), className: `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${activeTab === "inspect" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"}` }, "เดินตรวจ"),
-                                createElement("button", { onClick: () => handleTabClick("dashboard"), className: `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${activeTab === "dashboard" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"}` }, "📊 แดชบอร์ด"),
-                                createElement("button", { onClick: () => handleTabClick("report"), className: `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${activeTab === "report" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"}` }, "📂 รายงานย้อนหลัง"),
-                                createElement("button", { onClick: () => handleTabClick("qrgenerator"), className: `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${activeTab === "qrgenerator" ? "bg-amber-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"}` }, "🔒 ป้าย QR หน้างาน")
-                            )
+                                }, btn.label);
+                            })
                         )
                     ),
 
-                    createElement("section", { className: "bg-white border-b border-slate-200 py-3 px-4 shadow-sm no-print" },
-                        createElement("div", { className: "max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 text-sm" },
-                            createElement("div", { className: "flex items-center space-x-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200" },
-                                createElement("span", { className: "text-amber-600 font-bold" }, "👤"),
-                                createElement("div", { className: "flex-1" },
-                                    createElement("label", { className: "text-[11px] text-slate-500 font-medium block" }, "ชื่อผู้ตรวจความปลอดภัย"),
-                                    createElement("select", { value: inspectorInfo.name, onChange: (e) => { const sel = INSPECTORS.find(i => i.name === e.target.value) || INSPECTORS[0]; setInspectorInfo({ ...inspectorInfo, name: sel.name, position: sel.position }); }, className: "w-full bg-transparent font-bold text-slate-800 border-none p-0 focus:ring-0 text-xs cursor-pointer" }, INSPECTORS.map((ins, idx) => createElement("option", { key: idx, value: ins.name }, `${ins.name} (${ins.position})`)))
-                                )
-                            ),
-                            createElement("div", { className: "flex items-center space-x-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200" },
-                                createElement("span", { className: "text-amber-600 font-bold" }, "📅"),
-                                createElement("div", { className: "flex-1" },
-                                    createElement("label", { className: "text-[11px] text-slate-500 font-medium block" }, "วันที่ตรวจ"),
-                                    createElement("input", { type: "date", value: inspectorInfo.date, onChange: (e) => setInspectorInfo({ ...inspectorInfo, date: e.target.value }), className: "w-full bg-transparent font-bold text-slate-800 border-none p-0 focus:ring-0 text-xs" })
-                                )
-                            ),
-                            createElement("div", { className: "flex items-center space-x-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200" },
-                                createElement("span", { className: "text-amber-600 font-bold" }, "🕒"),
-                                createElement("div", { className: "flex-1" },
-                                    createElement("label", { className: "text-[11px] text-slate-500 font-medium block" }, "รอบการตรวจ (Shift)"),
-                                    createElement("select", { value: inspectorInfo.shift, onChange: (e) => setInspectorInfo({ ...inspectorInfo, shift: e.target.value }), className: "w-full bg-transparent font-bold text-slate-800 border-none p-0 focus:ring-0 text-xs cursor-pointer text-amber-700" },
-                                        createElement("option", { value: "รอบที่ 1 14.00 น. LP" }, "รอบที่ 1 14.00 น. LP"),
-                                        createElement("option", { value: "รอบที่ 2 17.00 น. รปภ." }, "รอบที่ 2 17.00 น. รปภ"),
-                                        createElement("option", { value: "รอบที่ 3 23.00 น. FM" }, "รอบที่ 3 23.00 น. FM"),
-                                        createElement("option", { value: "รอบที่ 4 02.00 น. รปภ." }, "รอบที่ 4 02.00 น. รปภ"),
-                                        createElement("option", { value: "รอบที่ 5 05.00 น. LP" }, "รอบที่ 5 05.00 น. LP")
-                                    )
-                                )
-                            )
-                        )
-                    ),
+                    // รายการจุดตรวจแต่ละโซน (มีปุ่มกล้องในแต่ละจุดเลย)
+                    filteredZones.map(function(zone) {
+                        return React.createElement("section", {
+                            key: zone.id,
+                            className: "space-y-2.5"
+                        },
+                            React.createElement("h3", { className: "font-bold text-sm text-slate-900 px-1" }, zone.name),
+                            React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
+                                zone.points.map(function(pt) {
+                                    var item = checklist[pt.id];
+                                    var isScanned = Boolean(item && item.scanned);
+                                    var isIssue = Boolean(isScanned && item.status === "ISSUE");
+                                    var photoPreview = item && (item.photoBase64 || item.photoUrl);
 
-                    createElement("main", { className: "flex-1 max-w-7xl w-full mx-auto px-4 py-6 print-container" },
-                        
-                        activeTab === "inspect" && createElement("div", { className: "space-y-6 no-print" },
-                            createElement("div", { className: "bg-emerald-50 border-2 border-emerald-500 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row justify-between items-center gap-4" },
-                                createElement("div", null,
-                                    createElement("h3", { className: "text-sm font-bold text-emerald-900" }, "📱 สแกนป้าย QR Code ประจำจุด"),
-                                    createElement("p", { className: "text-xs text-emerald-700 mt-0.5" }, "กดปุ่มด้านล่างเพื่อถ่ายภาพป้าย QR Code ระบบจะตรวจจับรหัสอัตโนมัติ")
-                                ),
-                                createElement("div", { className: "flex gap-2 w-full sm:w-auto flex-wrap" },
-                                    
-                                    // ปุ่มหลัก: เปิดกล้องหลังของ iPhone/Android และอ่าน QR แบบ Live
-                                    createElement("button", {
-                                        type: "button",
-                                        onClick: startQRScanner,
-                                        disabled: isScanning,
-                                        className: "flex-1 sm:flex-none px-6 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer transition-all"
+                                    return React.createElement("div", {
+                                        key: pt.id,
+                                        className: "p-3.5 rounded-2xl border shadow-sm transition space-y-2.5 " + (
+                                            isScanned
+                                                ? (isIssue ? "bg-rose-50 border-rose-300" : "bg-emerald-50/70 border-emerald-300")
+                                                : "bg-white border-slate-200"
+                                        )
                                     },
-                                        createElement("span", { className: "text-lg" }, "📷"),
-                                        isScanning ? "กำลังเปิดกล้อง..." : "สแกน QR Code หน้างาน"
-                                    )
-                                )
-                            ),
-
-                            createElement("div", { className: "bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4" },
-                                createElement("div", { className: "flex flex-col sm:flex-row justify-between items-center gap-4 mb-4" },
-                                    createElement("div", null,
-                                        createElement("h2", { className: "font-bold text-slate-900" }, `ความคืบหน้า ${inspectorInfo.shift}`),
-                                        createElement("p", { className: "text-xs text-slate-500 mt-0.5" }, "สแกน QR Code หน้างานจริงเพื่อปลดล็อกแต่ละจุด")
-                                    )
-                                ),
-                                createElement("div", { className: "grid grid-cols-4 gap-3 text-center" },
-                                    createElement("div", { className: "bg-cyan-50 p-2 rounded-xl border border-cyan-200" },
-                                        createElement("div", { className: "text-[10px] text-cyan-800 font-bold" }, "สแกนแล้ว"),
-                                        createElement("div", { className: "text-lg font-bold" }, stats.scannedCount)
-                                    ),
-                                    createElement("div", { className: "bg-emerald-50 p-2 rounded-xl border border-emerald-200" },
-                                        createElement("div", { className: "text-[10px] text-emerald-800 font-bold" }, "ปกติ"),
-                                        createElement("div", { className: "text-lg font-bold" }, stats.normal)
-                                    ),
-                                    createElement("div", { className: "bg-rose-50 p-2 rounded-xl border border-rose-200" },
-                                        createElement("div", { className: "text-[10px] text-rose-800 font-bold" }, "พบปัญหา"),
-                                        createElement("div", { className: "text-lg font-bold" }, stats.issue)
-                                    ),
-                                    createElement("div", { className: "bg-amber-50 p-2 rounded-xl border border-amber-200" },
-                                        createElement("div", { className: "text-[10px] text-amber-800 font-bold" }, "คงเหลือ"),
-                                        createElement("div", { className: "text-lg font-bold" }, stats.pending)
-                                    )
-                                )
-                            ),
-
-                            createElement("div", { className: "flex flex-col sm:flex-row gap-3 items-center justify-between bg-white p-4 rounded-2xl border border-slate-200" },
-                                createElement("input", { type: "text", placeholder: "ค้นหาชื่อจุดตรวจ หรือรหัส...", value: searchTerm, onChange: (e) => setSearchTerm(e.target.value), className: "w-full sm:w-80 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs" }),
-                                createElement("div", { className: "flex gap-1 overflow-x-auto w-full sm:w-auto" },
-                                    createElement("button", { onClick: () => setSelectedZone("all"), className: `px-3 py-1.5 rounded-xl text-xs font-bold ${selectedZone === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}` }, "ทุกโซน"),
-                                    CHECKPOINT_ZONES.map(z => createElement("button", { key: z.id, onClick: () => setSelectedZone(z.id), className: `px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${selectedZone === z.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}` }, z.name.split(" ")[0]))
-                                )
-                            ),
-
-                            filteredZones.map(zone => createElement("div", { key: zone.id, className: "space-y-3" },
-                                createElement("h3", { className: "font-bold text-slate-900 px-1" }, zone.name),
-                                createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-3" },
-                                    zone.points.map(point => {
-                                        const item = checklist[point.id] || { isScanned: false, scanTimestamp: null, status: "pending", note: "", image: null };
-                                        const isHighlighted = highlightPointId === point.id;
-                                        return createElement("div", { 
-                                            key: point.id, 
-                                            id: `point-card-${point.id}`,
-                                            className: `rounded-2xl border p-4 transition-all duration-500 ${isHighlighted ? 'ring-4 ring-emerald-500 bg-emerald-50/40 shadow-xl scale-[1.02]' : ''} ${item.isScanned ? (item.status === "issue" ? "bg-rose-50 border-rose-200" : "bg-emerald-50/50 border-emerald-200") : "bg-white border-slate-200"}` 
-                                        },
-                                            createElement("div", { className: "flex items-start justify-between mb-3" },
-                                                createElement("div", { className: "flex items-center space-x-3" },
-                                                    createElement("span", { className: `px-2 py-1 rounded-lg text-xs font-mono font-bold ${item.isScanned ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}` }, `#${point.id}`),
-                                                    createElement("div", null,
-                                                        createElement("h4", { className: "font-bold text-slate-900 text-sm" }, point.title),
-                                                        createElement("span", { className: "text-[11px] font-mono text-slate-500" }, point.code)
+                                        React.createElement("div", { className: "flex items-center justify-between gap-2" },
+                                            React.createElement("div", { className: "flex items-center gap-2.5 min-w-0" },
+                                                React.createElement("span", {
+                                                    className: "w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 " + (
+                                                        isScanned ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"
                                                     )
-                                                ),
-                                                createElement("div", { className: "flex items-center gap-2" },
-                                                    createElement("span", { className: `px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm ${item.isScanned ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-800"}` }, item.isScanned ? "✓ สแกนแล้ว" : "⏳ รอสแกน QR")
+                                                }, "#" + pt.id),
+                                                React.createElement("div", { className: "min-w-0" },
+                                                    React.createElement("p", { className: "font-bold text-sm text-slate-900 truncate" }, pt.title),
+                                                    React.createElement("p", { className: "text-[11px] text-slate-500" },
+                                                        pt.code + (isScanned && item.scannedAt ? " • สแกนเมื่อ " + item.scannedAt : "")
+                                                    )
                                                 )
                                             ),
-                                            item.isScanned && createElement("div", { className: "pt-2 border-t border-slate-200 space-y-3 animate-fadeIn" },
-                                                createElement("div", { className: "flex justify-between text-xs text-slate-500" },
-                                                    createElement("span", null, `เวลาสแกนจริง: ${item.scanTimestamp || '-'} น.`)
-                                                ),
-                                                createElement("div", { className: "grid grid-cols-2 gap-2" },
-                                                    createElement("button", { onClick: () => updateChecklistAndSave(prev => ({ ...prev, [point.id]: { ...prev[point.id], status: "normal" } })), className: `py-1.5 text-xs font-bold rounded-lg ${item.status === "normal" ? "bg-emerald-600 text-white shadow" : "bg-white border border-slate-200"}` }, "ปกติ"),
-                                                    createElement("button", { onClick: () => updateChecklistAndSave(prev => ({ ...prev, [point.id]: { ...prev[point.id], status: "issue" } })), className: `py-1.5 text-xs font-bold rounded-lg ${item.status === "issue" ? "bg-rose-600 text-white shadow" : "bg-white border border-slate-200"}` }, "พบปัญหา")
-                                                ),
-                                                
-                                                createElement("div", { className: "space-y-2 pt-1" },
-                                                    item.status === "issue" && createElement("input", { type: "text", placeholder: "ระบุรายละเอียดปัญหา...", value: item.note, onChange: (e) => { const val = e.target.value; updateChecklistAndSave(prev => ({ ...prev, [point.id]: { ...prev[point.id], note: val } })); }, className: "w-full text-xs p-2 bg-white border border-rose-200 rounded-lg" }),
-                                                    
-                                                    createElement("div", { className: "flex items-center gap-2" },
-                                                        createElement("label", { className: `flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white border rounded-lg text-xs font-bold cursor-pointer ${item.status === 'issue' ? 'border-rose-300 text-rose-700 hover:bg-rose-50' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}` },
-                                                            createElement("span", null, "📷 ถ่ายภาพหลักฐาน"),
-                                                            createElement("input", { type: "file", accept: "image/*", capture: "environment", onChange: (e) => handleImageUpload(point.id, e), className: "hidden" })
-                                                        ),
-                                                        item.image && createElement("span", { className: "text-[11px] text-emerald-600 font-bold" }, "✓ แนบรูปแล้ว")
+                                            // ปุ่มเปิดกล้องประจำจุดตรวจแต่ละจุด
+                                            React.createElement("button", {
+                                                type: "button",
+                                                onClick: function() { setTargetPoint(pt); setScannerOpen(true); },
+                                                className: "px-3 py-2 rounded-xl font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-sm " + (
+                                                    isScanned
+                                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                                        : "bg-slate-900 hover:bg-slate-800 text-amber-400"
+                                                )
+                                            }, isScanned ? "✓ สแกนแล้ว" : "📷 สแกน QR")
+                                        ),
+
+                                        // ส่วนประเมินผลและถ่ายรูปปัญหาเมื่อสแกนจุดนี้แล้ว
+                                        isScanned && React.createElement("div", { className: "space-y-2 pt-2 border-t border-slate-200/80 text-xs" },
+                                            React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
+                                                React.createElement("button", {
+                                                    type: "button",
+                                                    onClick: function() { setPointStatus(pt.id, "NORMAL"); },
+                                                    className: "px-3 py-1.5 rounded-lg font-bold " + (!isIssue ? "bg-emerald-600 text-white" : "bg-white border border-slate-300 text-slate-700")
+                                                }, "ปกติ"),
+                                                React.createElement("button", {
+                                                    type: "button",
+                                                    onClick: function() { setPointStatus(pt.id, "ISSUE"); },
+                                                    className: "px-3 py-1.5 rounded-lg font-bold " + (isIssue ? "bg-rose-600 text-white" : "bg-white border border-slate-300 text-slate-700")
+                                                }, "พบปัญหา"),
+                                                React.createElement("input", {
+                                                    type: "text",
+                                                    placeholder: isIssue ? "ระบุรายละเอียดปัญหาที่พบ..." : "หมายเหตุ (ถ้ามี)",
+                                                    value: item.note || "",
+                                                    onChange: function(e) { setPointNote(pt.id, e.target.value); },
+                                                    onBlur: function() { pushLiveProgressToSheet(checklist, "#" + pt.id + " " + pt.title); },
+                                                    className: "flex-1 min-w-[140px] border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                                                })
+                                            ),
+
+                                            isIssue && React.createElement("div", { className: "pt-1.5 space-y-2" },
+                                                React.createElement("div", { className: "flex items-center justify-between gap-2" },
+                                                    React.createElement("label", {
+                                                        className: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer shadow-sm"
+                                                    },
+                                                        React.createElement("span", null, photoPreview ? "🔄 ถ่ายรูปใหม่" : "📸 ถ่ายรูปจุดที่พบปัญหา"),
+                                                        React.createElement("input", {
+                                                            type: "file",
+                                                            accept: "image/*",
+                                                            capture: "environment",
+                                                            className: "hidden",
+                                                            onChange: function(e) {
+                                                                var f = e.target.files && e.target.files[0];
+                                                                handlePhotoCapture(pt.id, f);
+                                                                e.target.value = "";
+                                                            }
+                                                        })
                                                     ),
-                                                    item.image && createElement("div", { className: "relative w-20 h-20 rounded-lg overflow-hidden border border-slate-300 mt-2" },
-                                                        createElement("img", { src: item.image, className: "w-full h-full object-cover" }),
-                                                        createElement("button", { onClick: () => updateChecklistAndSave(prev => ({ ...prev, [point.id]: { ...prev[point.id], image: null } })), className: "absolute top-1 right-1 bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full shadow" }, "✕")
-                                                    )
-                                                )
+                                                    photoPreview && React.createElement("button", {
+                                                        type: "button",
+                                                        onClick: function() { removePointPhoto(pt.id); },
+                                                        className: "px-2.5 py-1.5 rounded-lg bg-white border border-rose-300 text-rose-700 font-bold"
+                                                    }, "ลบรูป")
+                                                ),
+                                                photoPreview
+                                                    ? (item.photoBase64
+                                                        ? React.createElement("img", {
+                                                            src: item.photoBase64,
+                                                            alt: "ภาพถ่ายจุดตรวจ #" + pt.id,
+                                                            className: "w-full max-h-48 object-cover rounded-xl border border-rose-300"
+                                                        })
+                                                        : React.createElement("a", {
+                                                            href: item.photoUrl,
+                                                            target: "_blank",
+                                                            rel: "noreferrer",
+                                                            className: "inline-block text-rose-700 underline font-bold"
+                                                        }, "🔗 เปิดดูรูปภาพที่บันทึกบน Google Drive แล้ว"))
+                                                    : React.createElement("p", { className: "text-[11px] text-rose-700 font-semibold" }, "* บังคับถ่ายรูปประกอบเมื่อพบปัญหา")
                                             )
-                                        );
-                                    })
-                                )
-                            )),
-                            
-                            createElement("div", { className: "pt-6 pb-8 flex justify-center border-t border-slate-200 mt-8" },
-                                createElement("button", { onClick: handleSubmitInspection, className: "w-full md:w-auto px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-2xl shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-3 transition-transform hover:scale-105" }, 
-                                    createElement("span", { className: "text-xl" }, "📤"),
-                                    createElement("span", null, "บันทึกและจัดเก็บประวัติรอบนี้")
-                                )
-                            )
-                        ),
-
-                        activeTab === "dashboard" && createElement("div", { className: "space-y-6 no-print" },
-                            createElement("div", { className: "bg-white p-6 rounded-3xl shadow-sm border border-slate-200" },
-                                createElement("div", { className: "text-center mb-6" },
-                                    createElement("h2", { className: "text-2xl font-bold text-slate-900" }, "แดชบอร์ดสรุปผลการตรวจความปลอดภัย"),
-                                    createElement("p", { className: "text-slate-500 text-sm mt-1" }, `ผู้ตรวจสอบ: ${inspectorInfo.name} | รอบ: ${inspectorInfo.shift} (${inspectorInfo.date})`)
-                                ),
-                                createElement("div", { className: "mb-8 bg-slate-50 p-6 rounded-2xl border border-slate-100" },
-                                    createElement("div", { className: "flex justify-between items-end mb-2" },
-                                        createElement("span", { className: "font-bold text-slate-700" }, "ความคืบหน้าการสแกน QR Code"),
-                                        createElement("span", { className: "text-2xl font-black text-amber-500" }, `${completionPercentage}%`)
-                                    ),
-                                    createElement("div", { className: "w-full bg-slate-200 rounded-full h-4 overflow-hidden" },
-                                        createElement("div", { className: `h-4 rounded-full transition-all duration-1000 ${completionPercentage === 100 ? 'bg-emerald-500' : 'bg-amber-500'}`, style: { width: `${completionPercentage}%` } })
-                                    ),
-                                    createElement("p", { className: "text-xs text-slate-500 mt-2 text-right" }, `${stats.scannedCount} จาก ${stats.total} จุดตรวจ`)
-                                ),
-                                createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" },
-                                    createElement("div", { className: "bg-emerald-50 p-5 rounded-2xl border border-emerald-200 flex items-center justify-between" },
-                                        createElement("div", null,
-                                            createElement("p", { className: "text-emerald-800 text-sm font-bold" }, "✅ จุดที่ตรวจพบว่าปกติ"),
-                                            createElement("p", { className: "text-xs text-emerald-600" }, "Safety is Normal")
-                                        ),
-                                        createElement("span", { className: "text-3xl font-black text-emerald-700" }, stats.normal)
-                                    ),
-                                    createElement("div", { className: "bg-rose-50 p-5 rounded-2xl border border-rose-200 flex items-center justify-between" },
-                                        createElement("div", null,
-                                            createElement("p", { className: "text-rose-800 text-sm font-bold" }, "⚠️ จุดที่พบปัญหา (Issue)"),
-                                            createElement("p", { className: "text-xs text-rose-600" }, "Require Action")
-                                        ),
-                                        createElement("span", { className: "text-3xl font-black text-rose-700" }, stats.issue)
-                                    ),
-                                    createElement("div", { className: "bg-slate-100 p-5 rounded-2xl border border-slate-200 flex items-center justify-between" },
-                                        createElement("div", null,
-                                            createElement("p", { className: "text-slate-700 text-sm font-bold" }, "⏳ จุดที่ยังไม่ได้สแกน"),
-                                            createElement("p", { className: "text-xs text-slate-500" }, "Pending Patrol")
-                                        ),
-                                        createElement("span", { className: "text-3xl font-black text-slate-600" }, stats.pending)
-                                    )
-                                ),
-                                createElement("div", { className: "mt-8" },
-                                    createElement("h3", { className: "text-lg font-bold text-slate-900 border-b border-slate-200 pb-3 mb-4 flex items-center gap-2" }, createElement("span", null, "🚨"), "รายการจุดที่พบปัญหา (Action Items)"),
-                                    issuePoints.length === 0 
-                                        ? createElement("div", { className: "text-center py-10 bg-emerald-50 rounded-2xl border border-emerald-100" }, createElement("p", { className: "text-emerald-600 font-bold" }, "🎉 ยอดเยี่ยม! ไม่พบปัญหาด้านความปลอดภัยในรอบนี้"))
-                                        : createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
-                                            issuePoints.map(p => {
-                                                const item = checklist[p.id];
-                                                return createElement("div", { key: p.id, className: "bg-white p-4 rounded-xl border border-rose-200 shadow-sm flex gap-4 items-start" },
-                                                    item.image ? createElement("img", { src: item.image, className: "w-20 h-20 object-cover rounded-lg border border-rose-100 shrink-0" }) : createElement("div", { className: "w-20 h-20 bg-rose-50 rounded-lg border border-rose-100 flex items-center justify-center shrink-0 text-xs text-rose-300" }, "ไม่มีรูป"),
-                                                    createElement("div", { className: "flex-1" },
-                                                        createElement("span", { className: "bg-rose-100 text-rose-700 text-[10px] font-bold px-2 py-0.5 rounded" }, p.code),
-                                                        createElement("h4", { className: "font-bold text-slate-900 text-sm mt-1" }, p.title),
-                                                        createElement("p", { className: "text-xs text-rose-600 mt-1 font-medium bg-rose-50 p-1.5 rounded" }, `สาเหตุ: ${item.note || 'ไม่ได้ระบุหมายเหตุ'}`),
-                                                        createElement("p", { className: "text-[10px] text-slate-400 mt-1" }, `เวลาสแกน: ${item.scanTimestamp || '-'}`)
-                                                    )
-                                                )
-                                            })
-                                          )
-                                ),
-                                createElement("div", { className: "mt-8 flex flex-col sm:flex-row justify-center gap-4 border-t border-slate-200 pt-6" },
-                                    createElement("button", { onClick: () => setActiveTab("report"), className: "px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm rounded-xl shadow-sm transition-all" }, "📂 ดูรายงานย้อนหลังทั้งหมด"),
-                                    createElement("button", { onClick: handleStartNewRound, className: "px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2" }, 
-                                        createElement("span", { className: "text-lg" }, "🔄"), "เปิดรอบตรวจใหม่"
-                                    )
-                                )
-                            )
-                        ),
-
-                        activeTab === "report" && (() => {
-                            const activeReportKey = selectedHistoryKey || currentReportKey;
-                            const activeData = savedReports[activeReportKey] || checklist;
-                            const parts = activeReportKey.split("_");
-                            const repDate = parts[0] || inspectorInfo.date;
-                            const repShift = parts.slice(1).join("_") || inspectorInfo.shift;
-
-                            return createElement("div", { className: "bg-white p-6 rounded-2xl border border-slate-200 space-y-6" },
-                                createElement("div", { className: "flex justify-between items-center border-b pb-4 no-print flex-wrap gap-3" },
-                                    createElement("div", { className: "w-full sm:w-auto" },
-                                        createElement("h3", { className: "font-bold text-lg" }, "📂 ระบบรายงานผลการตรวจย้อนหลัง"),
-                                        createElement("p", { className: "text-xs text-slate-500 mt-1" }, "เลือกวันที่และรอบการตรวจที่ต้องการเรียกดูรายงาน:")
-                                    ),
-                                    createElement("div", { className: "flex items-center gap-2 w-full sm:w-auto flex-wrap" },
-                                        createElement("select", { 
-                                            value: selectedHistoryKey, 
-                                            onChange: (e) => setSelectedHistoryKey(e.target.value),
-                                            className: "px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold" 
-                                        },
-                                            createElement("option", { value: "" }, `— รอบปัจจุบัน (${currentReportKey}) —`),
-                                            historyKeys.map(k => createElement("option", { key: k, value: k }, `📅 รอบ: ${k}`))
-                                        ),
-                                        createElement("button", { onClick: handleExportAllShiftsExcel, className: "px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all" }, "📊 Export รวมทุกรอบ (1 วัน)"),
-                                        createElement("button", { onClick: () => handleExportExcel(activeData, repShift, repDate), className: "px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all" }, "📥 Export เฉพาะรอบนี้"),
-                                        createElement("button", { onClick: () => window.print(), className: "px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all" }, "🖨️ พิมพ์รายงาน (PDF)")
-                                    )
-                                ),
-                                createElement("div", { className: "text-center mb-4" },
-                                    createElement("h2", { className: "text-base font-bold" }, "รายงานผลการตรวจความปลอดภัย (F-30 Mall LP_CPM)"),
-                                    createElement("p", { className: "text-xs mt-1 text-slate-600 font-semibold" }, `วันที่: ${repDate} | รอบ: ${repShift} | ผู้ตรวจ: ${inspectorInfo.name} (${inspectorInfo.position})`)
-                                ),
-                                createElement("table", { className: "w-full text-left text-xs border-collapse" },
-                                    createElement("thead", null,
-                                        createElement("tr", { className: "bg-slate-900 text-white" },
-                                            createElement("th", { className: "p-2 border" }, "ลำดับ"),
-                                            createElement("th", { className: "p-2 border" }, "รหัสจุดตรวจ"),
-                                            createElement("th", { className: "p-2 border" }, "ชื่อจุดตรวจ"),
-                                            createElement("th", { className: "p-2 border" }, "สถานะ"),
-                                            createElement("th", { className: "p-2 border" }, "เวลาสแกน QR"),
-                                            createElement("th", { className: "p-2 border" }, "หมายเหตุ / รูปภาพ")
                                         )
+                                    );
+                                })
+                            )
+                        );
+                    })
+                ),
+
+                // TAB 2: ประวัติการตรวจ (Record ย้อนหลังทั้งหมดจาก Google Sheets)
+                tab === "history" && React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4" },
+                    React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2 border-b pb-3" },
+                        React.createElement("div", null,
+                            React.createElement("h2", { className: "font-bold text-base text-slate-900" }, "📊 ประวัติการตรวจที่บันทึกแล้ว (Record)"),
+                            React.createElement("p", { className: "text-xs text-slate-500" }, "แสดงรายการบันทึกทุกรอบจาก Google Sheets")
+                        ),
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { fetchDashboardData(false); },
+                            className: "px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                        }, loadingDashboard ? "กำลังโหลด..." : "🔄 โหลดข้อมูลล่าสุด")
+                    ),
+
+                    records.length === 0
+                        ? React.createElement("p", { className: "text-center py-8 text-xs text-slate-400" }, "ยังไม่มีประวัติการส่งผลตรวจในระบบ")
+                        : React.createElement("div", { className: "space-y-3" },
+                            records.map(function(rec, idx) {
+                                var photoLines = rec.issuePhotos ? rec.issuePhotos.split("\n").filter(Boolean) : [];
+                                return React.createElement("div", {
+                                    key: rec.reportKey || idx,
+                                    className: "p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2 text-xs"
+                                },
+                                    React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+                                        React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
+                                            React.createElement("span", { className: "px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold" }, rec.date),
+                                            React.createElement("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold" }, rec.round),
+                                            React.createElement("span", { className: "font-bold text-slate-800" }, "ผู้ตรวจ: " + rec.inspector + " (" + rec.position + ")")
+                                        ),
+                                        React.createElement("span", { className: "text-[11px] text-slate-500" }, "ส่งเมื่อ: " + rec.completedAt)
                                     ),
-                                    createElement("tbody", { className: "divide-y" },
-                                        allPoints.map(p => {
-                                            const item = activeData[p.id] || { isScanned: false, status: "pending", note: "", image: null };
-                                            return createElement("tr", { key: p.id, className: "hover:bg-slate-50 page-break-inside-avoid" },
-                                                createElement("td", { className: "p-2 border font-mono" }, `#${p.id}`),
-                                                createElement("td", { className: "p-2 border font-mono" }, p.code),
-                                                createElement("td", { className: "p-2 border font-bold" }, p.title),
-                                                createElement("td", { className: "p-2 border" }, item.isScanned ? (item.status === "issue" ? "พบปัญหา" : "ปกติ") : "ยังไม่สแกน"),
-                                                createElement("td", { className: "p-2 border font-mono" }, item.scanTimestamp || "-"),
-                                                createElement("td", { className: "p-2 border text-rose-600" },
-                                                    createElement("div", null, item.note || "-"),
-                                                    item.image && createElement("div", { className: "mt-1" }, createElement("img", { src: item.image, className: "w-12 h-12 object-cover rounded border" }))
-                                                )
+                                    React.createElement("div", { className: "flex flex-wrap gap-2 font-bold" },
+                                        React.createElement("span", { className: "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800" }, "✓ ครบ " + rec.scanned + "/" + rec.total + " จุด"),
+                                        React.createElement("span", { className: "px-2.5 py-1 rounded-full bg-sky-100 text-sky-800" }, "ปกติ " + rec.normal),
+                                        React.createElement("span", { className: "px-2.5 py-1 rounded-full " + (rec.issue > 0 ? "bg-rose-100 text-rose-800" : "bg-slate-200 text-slate-600") }, "พบปัญหา " + rec.issue)
+                                    ),
+                                    rec.issueSummary && React.createElement("div", { className: "p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 whitespace-pre-line" },
+                                        React.createElement("p", { className: "font-bold mb-1" }, "รายการจุดที่พบปัญหา:"),
+                                        rec.issueSummary
+                                    ),
+                                    photoLines.length > 0 && React.createElement("div", { className: "space-y-1 pt-1" },
+                                        React.createElement("p", { className: "font-bold text-slate-700" }, "📷 ลิงก์รูปภาพหลักฐาน (Google Drive):"),
+                                        photoLines.map(function(line, pIdx) {
+                                            var urlMatch = line.match(/(https?:\/\/[^\s]+)/);
+                                            var href = urlMatch ? urlMatch[1] : "#";
+                                            return React.createElement("div", { key: pIdx },
+                                                React.createElement("a", {
+                                                    href: href,
+                                                    target: "_blank",
+                                                    rel: "noreferrer",
+                                                    className: "text-blue-600 underline font-semibold"
+                                                }, line)
                                             );
                                         })
                                     )
-                                ),
-                                createElement("div", { className: "pt-6 border-t border-slate-200 mt-6 page-break-inside-avoid" },
-                                    createElement("div", { className: "flex flex-col sm:flex-row justify-end gap-12 text-xs text-slate-700" },
-                                        createElement("div", { className: "text-center space-y-2 w-full sm:w-64" },
-                                            createElement("p", null, "ลงชื่อ............................................................ผู้ตรวจ"),
-                                            createElement("p", { className: "font-bold text-slate-900" }, `(${inspectorInfo.name})`),
-                                            createElement("p", { className: "text-slate-500" }, `ตำแหน่ง: ${inspectorInfo.position}`),
-                                            createElement("p", { className: "text-slate-500" }, `วันที่: ${repDate}`)
-                                        )
-                                    )
-                                )
-                            );
-                        })(),
-
-                        activeTab === "qrgenerator" && createElement("div", { className: "space-y-6" },
-                            createElement("div", { className: "bg-white p-4 rounded-2xl border flex flex-col sm:flex-row justify-between items-center gap-3 no-print" },
-                                createElement("div", null,
-                                    createElement("h3", { className: "font-bold text-sm" }, "ป้าย QR Code ระบบความปลอดภัย (สำหรับพิมพ์ติดหน้างาน)"),
-                                    createElement("p", { className: "text-xs text-slate-500" }, "แต่ละป้ายจะมีรหัสเฉพาะตัว ป้องกันการสแกนข้ามจุด")
-                                ),
-                                createElement("div", { className: "flex gap-2" },
-                                    createElement("button", { onClick: () => setIsAdminUnlocked(false), className: "px-4 py-2 bg-rose-100 text-rose-700 font-bold text-xs rounded-xl hover:bg-rose-200" }, "🔒 ล็อกสิทธิ์ Admin ออก"),
-                                    createElement("button", { onClick: () => window.print(), className: "px-4 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl whitespace-nowrap" }, "พิมพ์ป้ายทั้งหมด (A4)")
-                                )
-                            ),
-                            CHECKPOINT_ZONES.map(zone => createElement("div", { key: zone.id, className: "space-y-3 page-break-after" },
-                                createElement("h4", { className: "font-bold text-slate-700 bg-slate-200 px-3 py-1.5 rounded-lg text-sm" }, zone.name),
-                                createElement("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-4" },
-                                    zone.points.map(point => createElement(QRCodeLabel, { key: point.id, point }))
-                                )
-                            ))
+                                );
+                            })
                         )
-                    )
-                );
-            }
+                ),
 
-            ReactDOM.createRoot(document.getElementById("root")).render(createElement(App));
-        </script>
-    </body>
+                // TAB 3: พิมพ์ป้าย QR Code ทั้ง 46 จุด
+                tab === "qr" && React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4" },
+                    React.createElement("div", { className: "no-print flex items-center justify-between" },
+                        React.createElement("h2", { className: "font-bold text-sm" }, "ป้าย QR Code ทั้ง 46 จุดตรวจ"),
+                        React.createElement("button", {
+                            type: "button",
+                            onClick: function() { window.print(); },
+                            className: "px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                        }, "🖨️ พิมพ์หน้านี้")
+                    ),
+                    React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" },
+                        ALL_POINTS.map(function(pt) { return React.createElement(QRCodeLabel, { key: pt.id, point: pt }); })
+                    )
+                ),
+
+                React.createElement(LiveScannerModal, {
+                    isOpen: scannerOpen,
+                    onClose: function() { setScannerOpen(false); setTargetPoint(null); },
+                    onScanned: handleScanResult,
+                    targetPoint: targetPoint
+                })
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+    </script>
+</body>
 </html>
