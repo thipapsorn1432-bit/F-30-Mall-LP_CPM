@@ -7,7 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         @media print {
@@ -148,6 +148,18 @@
             var mm = String(d.getMonth() + 1).padStart(2, "0");
             var dd = String(d.getDate()).padStart(2, "0");
             return yyyy + "-" + mm + "-" + dd;
+        }
+
+        function getSavedInspectorName() {
+            try {
+                var saved = localStorage.getItem("f30_inspector_name");
+                if (saved) {
+                    for (var i = 0; i < INSPECTORS.length; i++) {
+                        if (INSPECTORS[i].name === saved) return saved;
+                    }
+                }
+            } catch (e) {}
+            return INSPECTORS[0].name;
         }
 
         function matchPointFromQR(rawText) {
@@ -403,7 +415,10 @@
                 setErrorMsg("");
                 var cancelled = false;
                 var timer = setTimeout(function() {
-                    if (cancelled || !window.Html5Qrcode) return;
+                    if (cancelled || !window.Html5Qrcode) {
+                        if (!window.Html5Qrcode) setErrorMsg("กำลังโหลดโมดูลกล้อง กรุณารอสักครู่แล้วกดเปิดกล้องอีกครั้ง");
+                        return;
+                    }
                     stopScanner().then(function() {
                         if (cancelled) return;
                         try {
@@ -488,7 +503,7 @@
             var adminModalOpen = adminModalState[0];
             var setAdminModalOpen = adminModalState[1];
 
-            var inspectorState = useState(INSPECTORS[0].name);
+            var inspectorState = useState(getSavedInspectorName);
             var inspectorName = inspectorState[0];
             var setInspectorName = inspectorState[1];
 
@@ -504,7 +519,8 @@
             var checklist = checklistState[0];
             var setChecklist = checklistState[1];
 
-            // State สำหรับหน้าบันทึกข้อมูลย้อนหลัง
+            var manualClearedRef = useRef(false);
+
             var retroChecklistState = useState(function() {
                 var init = {};
                 ALL_POINTS.forEach(function(p) {
@@ -527,7 +543,6 @@
             var searchText = searchState[0];
             var setSearchText = searchState[1];
 
-            // ตัวกรองหน้า Dashboard
             var dashDateFilterState = useState("ALL");
             var dashDateFilter = dashDateFilterState[0];
             var setDashDateFilter = dashDateFilterState[1];
@@ -579,6 +594,31 @@
                 return { name: inspectorName, position: "LP" };
             }, [inspectorName]);
 
+            function handleSelectInspector(newName) {
+                setInspectorName(newName);
+                try {
+                    localStorage.setItem("f30_inspector_name", newName);
+                } catch (e) {}
+            }
+
+            function handleSelectRound(newRound) {
+                manualClearedRef.current = false;
+                setRoundName(newRound);
+                // โหลดจุดที่ทีมกำลังสแกนค้างไว้ในรอบนั้นทันที (ถ้ามี)
+                var found = null;
+                for (var i = 0; i < liveRounds.length; i++) {
+                    if (liveRounds[i].round === newRound) {
+                        found = liveRounds[i];
+                        break;
+                    }
+                }
+                if (found && found.checklist && found.status !== "COMPLETED") {
+                    setChecklist(found.checklist);
+                } else {
+                    setChecklist({});
+                }
+            }
+
             var summary = useMemo(function() {
                 var vals = Object.keys(checklist).map(function(k) { return checklist[k]; });
                 var scannedCount = vals.filter(function(x) { return x && x.scanned; }).length;
@@ -621,6 +661,7 @@
                 }
             }
 
+            // ดึงข้อมูลและผสานจุดตรวจจากทีมงานทุกคนแบบ Real-Time
             function fetchDashboardData(silent) {
                 if (!silent) setLoadingDashboard(true);
                 var url = GAS_WEB_APP_URL + "?action=GET_DASHBOARD&date=" + encodeURIComponent(inspectDate) + "&all=1&_t=" + Date.now();
@@ -632,9 +673,38 @@
                             setRecords(data);
                             setLastFetchTime(new Date().toLocaleTimeString("th-TH"));
                         } else if (data && data.success) {
-                            setLiveRounds(data.liveRounds || []);
+                            var serverLiveRounds = data.liveRounds || [];
+                            setLiveRounds(serverLiveRounds);
                             setRecords(data.records || data.history || data.data || []);
                             setLastFetchTime(data.serverTime || new Date().toLocaleTimeString("th-TH"));
+
+                            // ผสานจุดตรวจของรอบปัจจุบันที่เพื่อนร่วมทีมสแกนเพิ่มเข้ามาแบบ Real-Time
+                            if (!manualClearedRef.current) {
+                                var activeLive = null;
+                                for (var i = 0; i < serverLiveRounds.length; i++) {
+                                    if (serverLiveRounds[i].round === roundName) {
+                                        activeLive = serverLiveRounds[i];
+                                        break;
+                                    }
+                                }
+                                if (activeLive && activeLive.checklist && activeLive.status !== "COMPLETED") {
+                                    setChecklist(function(prev) {
+                                        var merged = {};
+                                        Object.keys(activeLive.checklist).forEach(function(k) {
+                                            merged[k] = activeLive.checklist[k];
+                                        });
+                                        Object.keys(prev).forEach(function(k) {
+                                            if (prev[k] && prev[k].scanned) {
+                                                // คงค่าที่เครื่องนี้เพิ่งสแกนหรือกำลังพิมพ์หมายเหตุ/แนบรูปไว้
+                                                merged[k] = Object.assign({}, merged[k] || {}, prev[k], {
+                                                    photoUrl: (prev[k].photoUrl || (merged[k] && merged[k].photoUrl) || "")
+                                                });
+                                            }
+                                        });
+                                        return merged;
+                                    });
+                                }
+                            }
                         }
                     })
                     .catch(function() {
@@ -643,14 +713,17 @@
             }
 
             useEffect(function() {
+                manualClearedRef.current = false;
                 fetchDashboardData(false);
+                // ซิงค์อัตโนมัติทุก 6 วินาทีเพื่อให้หลายเครื่องเห็นจุดที่เพื่อนสแกนทันที
                 var interval = setInterval(function() {
                     fetchDashboardData(true);
-                }, 15000);
+                }, 6000);
                 return function() { clearInterval(interval); };
-            }, [inspectDate]);
+            }, [inspectDate, roundName]);
 
             function pushLiveProgressToSheet(nextChecklist, lastPointLabel) {
+                manualClearedRef.current = false;
                 var vals = Object.keys(nextChecklist).map(function(k) { return nextChecklist[k]; });
                 var scannedCount = vals.filter(function(x) { return x && x.scanned; }).length;
                 var issueCount = vals.filter(function(x) { return x && x.scanned && x.status === "ISSUE"; }).length;
@@ -683,23 +756,19 @@
                 .then(function(res) { return res.json(); })
                 .then(function(data) {
                     setSyncing(false);
-                    if (data && data.uploadedPhotos) {
-                        var photoKeys = Object.keys(data.uploadedPhotos);
-                        if (photoKeys.length > 0) {
-                            setChecklist(function(prev) {
-                                var copy = {};
-                                Object.keys(prev).forEach(function(k) { copy[k] = prev[k]; });
-                                photoKeys.forEach(function(pid) {
-                                    if (copy[pid]) {
-                                        copy[pid] = Object.assign({}, copy[pid], {
-                                            photoUrl: data.uploadedPhotos[pid],
-                                            photoBase64: ""
-                                        });
-                                    }
-                                });
-                                return copy;
+                    if (data && data.mergedChecklist) {
+                        setChecklist(function(prev) {
+                            var merged = {};
+                            Object.keys(data.mergedChecklist).forEach(function(k) {
+                                merged[k] = data.mergedChecklist[k];
                             });
-                        }
+                            Object.keys(prev).forEach(function(k) {
+                                if (prev[k] && prev[k].photoBase64 && (!merged[k] || !merged[k].photoUrl)) {
+                                    merged[k] = Object.assign({}, merged[k] || {}, { photoBase64: prev[k].photoBase64 });
+                                }
+                            });
+                            return merged;
+                        });
                     }
                     fetchDashboardData(true);
                 })
@@ -710,11 +779,12 @@
 
             function loadLiveRoundIntoWorkspace(liveItem) {
                 if (!liveItem) return;
+                manualClearedRef.current = false;
                 setRoundName(liveItem.round);
                 setChecklist(liveItem.checklist || {});
                 setStatusBanner({
                     type: "success",
-                    text: "โหลดข้อมูลรอบ " + liveItem.round + " (ผู้ตรวจ: " + liveItem.inspector + " — สแกนแล้ว " + liveItem.scanned + "/46 จุด)"
+                    text: "โหลดข้อมูลรอบ " + liveItem.round + " (อัปเดตล่าสุดโดย: " + liveItem.inspector + " — สแกนแล้ว " + liveItem.scanned + "/46 จุด)"
                 });
             }
 
@@ -745,14 +815,21 @@
                     note: existing.note || "",
                     photoBase64: existing.photoBase64 || "",
                     photoUrl: existing.photoUrl || "",
-                    scannedAt: nowLabel
+                    scannedAt: nowLabel,
+                    scannedBy: currentInspectorObj.name
                 };
 
                 setChecklist(nextChecklist);
-                setStatusBanner({ type: "success", text: "สแกนจุดที่ #" + matched.id + " " + matched.title + " สำเร็จ (" + nowLabel + ")" });
+                setStatusBanner({
+                    type: "success",
+                    text: "สแกนจุดที่ #" + matched.id + " " + matched.title + " สำเร็จ (" + nowLabel + " โดย " + currentInspectorObj.name + ")"
+                });
                 setTargetPoint(null);
 
-                pushLiveProgressToSheet(nextChecklist, "#" + matched.id + " " + matched.title + " (" + nowLabel + ")");
+                pushLiveProgressToSheet(
+                    nextChecklist,
+                    "#" + matched.id + " " + matched.title + " (" + nowLabel + " โดย " + currentInspectorObj.name + ")"
+                );
             }
 
             function updatePointField(pointId, patch, shouldSync) {
@@ -767,7 +844,7 @@
 
                 setChecklist(nextChecklist);
                 if (shouldSync) {
-                    pushLiveProgressToSheet(nextChecklist, "#" + pointId + " " + updated.title);
+                    pushLiveProgressToSheet(nextChecklist, "#" + pointId + " " + updated.title + " (" + currentInspectorObj.name + ")");
                 }
             }
 
@@ -792,11 +869,12 @@
                         if (!nextChecklist[pointId]) return;
                         nextChecklist[pointId] = Object.assign({}, nextChecklist[pointId], {
                             status: "ISSUE",
-                            photoBase64: base64DataUrl
+                            photoBase64: base64DataUrl,
+                            scannedBy: nextChecklist[pointId].scannedBy || currentInspectorObj.name
                         });
                         setChecklist(nextChecklist);
                         setStatusBanner({ type: "success", text: "แนบรูปถ่ายจุดที่ #" + pointId + " และกำลังอัปโหลดขึ้น Google Drive..." });
-                        pushLiveProgressToSheet(nextChecklist, "#" + pointId + " " + nextChecklist[pointId].title + " (แนบรูปปัญหา)");
+                        pushLiveProgressToSheet(nextChecklist, "#" + pointId + " " + nextChecklist[pointId].title + " (แนบรูปโดย " + currentInspectorObj.name + ")");
                     })
                     .catch(function(err) {
                         setStatusBanner({ type: "error", text: "ไม่สามารถบันทึกรูปภาพได้: " + err.message });
@@ -808,10 +886,12 @@
             }
 
             function resetRound(nextRoundSuggestion) {
+                manualClearedRef.current = true;
                 setChecklist({});
                 if (nextRoundSuggestion) {
                     var idx = ROUNDS.indexOf(roundName);
                     if (idx >= 0 && idx < ROUNDS.length - 1) {
+                        manualClearedRef.current = false;
                         setRoundName(ROUNDS[idx + 1]);
                     }
                 }
@@ -905,7 +985,8 @@
                         note: item.note || "",
                         photoBase64: item.photoBase64 || "",
                         photoUrl: item.photoUrl || "",
-                        scannedAt: retroTime + " (ย้อนหลัง)"
+                        scannedAt: retroTime + " (ย้อนหลัง)",
+                        scannedBy: currentInspectorObj.name
                     };
                 });
 
@@ -1012,7 +1093,6 @@
                 return map;
             }, [liveRounds]);
 
-            // คำนวณสถิติหน้า Dashboard: สรุปปัญหาแยกตามทั้ง 5 รอบตรวจ + แยกตามโซนพื้นที่
             var dashboardStats = useMemo(function() {
                 var filtered = records.filter(function(rec) {
                     if (dashDateFilter !== "ALL" && rec.date !== dashDateFilter) return false;
@@ -1042,7 +1122,6 @@
                     totalNormal += Number(rec.normal || 0);
                     totalIssue += issueNum;
 
-                    // นับสถิติแยกตามรอบทั้ง 5 รอบ
                     var rKey = String(rec.round || "").trim();
                     if (roundInspectCounts.hasOwnProperty(rKey)) {
                         roundInspectCounts[rKey] += 1;
@@ -1057,7 +1136,6 @@
                         }
                     }
 
-                    // นับสถิติปัญหาแยกตามโซนพื้นที่
                     var summaryText = String(rec.issueSummary || "");
                     ALL_POINTS.forEach(function(pt) {
                         if (summaryText.indexOf("#" + pt.id + " ") !== -1 || summaryText.indexOf(pt.title) !== -1) {
@@ -1104,11 +1182,13 @@
                     React.createElement("div", { className: "flex items-center gap-3.5" },
                         React.createElement(BrandLogoBadge, null),
                         React.createElement("div", null,
-                            React.createElement("div", { className: "flex items-center gap-2" },
+                            React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
                                 React.createElement("h1", { className: "font-extrabold text-lg sm:text-xl tracking-tight text-white leading-tight" }, "F-30 Mall LP_CPM"),
-                                syncing && React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold animate-pulse" }, "กำลังซิงค์...")
+                                syncing
+                                    ? React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold animate-pulse" }, "กำลังซิงค์ข้อมูล...")
+                                    : React.createElement("span", { className: "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold" }, "👥 ใช้งานพร้อมกัน Real-Time")
                             ),
-                            React.createElement("p", { className: "text-xs text-slate-400 font-medium" }, "Safety Patrol System")
+                            React.createElement("p", { className: "text-xs text-slate-400 font-medium" }, "Safety Patrol System • ซิงค์จุดตรวจอัตโนมัติทุกเครื่อง")
                         )
                     ),
                     React.createElement("div", { className: "flex flex-wrap gap-1.5" },
@@ -1146,13 +1226,13 @@
                     React.createElement("button", { type: "button", onClick: function() { setStatusBanner(null); }, className: "ml-3 underline" }, "ปิด")
                 ),
 
-                // กล่องเลือกผู้ตรวจ / วันที่ / รอบการตรวจ
+                // กล่องเลือกผู้ตรวจ (จำแยกแต่ละเครื่อง) / วันที่ / รอบการตรวจ
                 tab !== "qr" && React.createElement("section", { className: "no-print grid grid-cols-1 sm:grid-cols-3 gap-3" },
                     React.createElement("div", { className: "bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200" },
-                        React.createElement("label", { className: "block text-[11px] font-bold text-slate-400 mb-1" }, "👤 ชื่อผู้ตรวจความปลอดภัย"),
+                        React.createElement("label", { className: "block text-[11px] font-bold text-slate-400 mb-1" }, "👤 ชื่อผู้ตรวจ (จำค่าเฉพาะเครื่องนี้)"),
                         React.createElement("select", {
                             value: inspectorName,
-                            onChange: function(e) { setInspectorName(e.target.value); },
+                            onChange: function(e) { handleSelectInspector(e.target.value); },
                             className: "w-full bg-transparent text-sm font-bold text-slate-900 focus:outline-none"
                         }, INSPECTORS.map(function(ins) {
                             return React.createElement("option", { key: ins.name, value: ins.name }, ins.name + " (" + ins.position + ")");
@@ -1171,13 +1251,13 @@
                         React.createElement("label", { className: "block text-[11px] font-bold text-slate-400 mb-1" }, "🕒 รอบการตรวจ (Shift)"),
                         React.createElement("select", {
                             value: roundName,
-                            onChange: function(e) { setRoundName(e.target.value); },
+                            onChange: function(e) { handleSelectRound(e.target.value); },
                             className: "w-full bg-transparent text-sm font-bold text-amber-600 focus:outline-none"
                         }, ROUNDS.map(function(r) { return React.createElement("option", { key: r, value: r }, r); }))
                     )
                 ),
 
-                // TAB 1: หน้าตรวจจุดตรวจ 46 จุด (สแกนสด)
+                // TAB 1: หน้าตรวจจุดตรวจ 46 จุด (สแกนสดร่วมกันหลายเครื่องได้)
                 tab === "inspect" && React.createElement("div", { className: "space-y-4" },
                     React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
                         React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
@@ -1222,7 +1302,7 @@
                                         ),
                                         live
                                             ? React.createElement("div", { className: "mt-1.5 space-y-0.5 text-[11px] text-slate-700" },
-                                                React.createElement("p", null, "ผู้ตรวจ: ", React.createElement("strong", null, live.inspector)),
+                                                React.createElement("p", null, "อัปเดตโดย: ", React.createElement("strong", null, live.inspector)),
                                                 React.createElement("p", null, "สแกนแล้ว: ", React.createElement("strong", null, live.scanned + "/" + live.total + " จุด")),
                                                 React.createElement("p", { className: "text-slate-500 truncate" }, "ล่าสุด: " + live.lastPoint)
                                             )
@@ -1242,7 +1322,7 @@
                         React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-2" },
                             React.createElement("div", null,
                                 React.createElement("h2", { className: "font-bold text-base text-slate-900" }, "ความคืบหน้า " + roundName),
-                                React.createElement("p", { className: "text-xs text-slate-500" }, "กดปุ่มกล้องสแกน QR ที่แต่ละจุดตรวจเพื่อปลดล็อกและบันทึกเวลาจริง")
+                                React.createElement("p", { className: "text-xs text-slate-500" }, "สามารถช่วยกันสแกนหลายคนพร้อมกันได้ ระบบจะรวมจุดที่สแกนแล้วให้อัตโนมัติ")
                             ),
                             React.createElement("div", { className: "flex flex-wrap gap-2" },
                                 React.createElement("button", {
@@ -1334,8 +1414,10 @@
                                                 }, "#" + pt.id),
                                                 React.createElement("div", { className: "min-w-0" },
                                                     React.createElement("p", { className: "font-bold text-sm text-slate-900 truncate" }, pt.title),
-                                                    React.createElement("p", { className: "text-[11px] text-slate-400 font-medium" },
-                                                        pt.code + (isScanned && item.scannedAt ? " • สแกน " + item.scannedAt : "")
+                                                    React.createElement("p", { className: "text-[11px] text-slate-500 font-medium truncate" },
+                                                        pt.code +
+                                                        (isScanned && item.scannedAt ? " • สแกน " + item.scannedAt : "") +
+                                                        (isScanned && item.scannedBy ? " โดย " + item.scannedBy : "")
                                                     )
                                                 )
                                             ),
@@ -1366,7 +1448,7 @@
                                                     placeholder: isIssue ? "ระบุรายละเอียดปัญหาที่พบ..." : "หมายเหตุ (ถ้ามี)",
                                                     value: item.note || "",
                                                     onChange: function(e) { setPointNote(pt.id, e.target.value); },
-                                                    onBlur: function() { pushLiveProgressToSheet(checklist, "#" + pt.id + " " + pt.title); },
+                                                    onBlur: function() { pushLiveProgressToSheet(checklist, "#" + pt.id + " " + pt.title + " (" + currentInspectorObj.name + ")"); },
                                                     className: "flex-1 min-w-[140px] border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
                                                 })
                                             ),
@@ -1519,7 +1601,6 @@
 
                 // TAB 3: หน้า Dashboard สรุปสถิติ กราฟแยกตาม 5 รอบตรวจ + แยกตามโซน และประวัติทั้งหมด
                 tab === "dashboard" && React.createElement("div", { className: "space-y-4" },
-                    // แถบควบคุมตัวกรองและปุ่ม Export Excel / PDF
                     React.createElement("section", { className: "no-print bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3" },
                         React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
                             React.createElement("select", {
@@ -1559,7 +1640,6 @@
                         )
                     ),
 
-                    // การ์ดสรุป KPI 4 ช่อง
                     React.createElement("section", { className: "grid grid-cols-2 sm:grid-cols-4 gap-3 text-center" },
                         React.createElement("div", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200" },
                             React.createElement("p", { className: "text-xs font-bold text-slate-500" }, "จำนวนรอบที่บันทึก"),
@@ -1579,9 +1659,7 @@
                         )
                     ),
 
-                    // กราฟวิเคราะห์ 2 คอลัมน์: ซ้าย = แยกตามรอบตรวจทั้ง 5 รอบ | ขวา = แยกตามโซนพื้นที่
                     React.createElement("section", { className: "grid grid-cols-1 lg:grid-cols-2 gap-4" },
-                        // กราฟที่ 1: สรุปจำนวนปัญหาแยกตามรอบตรวจทั้ง 5 รอบ
                         React.createElement("div", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
                             React.createElement("div", { className: "flex items-center justify-between border-b border-slate-100 pb-2" },
                                 React.createElement("h3", { className: "font-bold text-sm text-slate-900" }, "🕒 กราฟสรุปปัญหาแยกตามรอบตรวจทั้ง 5 รอบ"),
@@ -1611,7 +1689,6 @@
                             )
                         ),
 
-                        // กราฟที่ 2: สรุปจำนวนปัญหาแยกตามโซนพื้นที่
                         React.createElement("div", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3 flex flex-col justify-between" },
                             React.createElement("div", { className: "space-y-3" },
                                 React.createElement("div", { className: "flex items-center justify-between border-b border-slate-100 pb-2" },
@@ -1647,7 +1724,6 @@
                         )
                     ),
 
-                    // รายการบันทึกย้อนหลังทั้งหมด (Record History)
                     React.createElement("section", { className: "bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3" },
                         React.createElement("div", { className: "flex items-center justify-between border-b border-slate-100 pb-2" },
                             React.createElement("h3", { className: "font-bold text-sm text-slate-900" }, "📋 ประวัติการบันทึกผลตรวจย้อนหลัง (" + dashboardStats.filteredRecords.length + " รายการ)"),
@@ -1666,7 +1742,7 @@
                                             React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
                                                 React.createElement("span", { className: "px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold" }, rec.date),
                                                 React.createElement("span", { className: "px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold" }, rec.round),
-                                                React.createElement("span", { className: "font-bold text-slate-800" }, "ผู้ตรวจ: " + rec.inspector + " (" + rec.position + ")")
+                                                React.createElement("span", { className: "font-bold text-slate-800" }, "ผู้ส่งผล: " + rec.inspector + " (" + rec.position + ")")
                                             ),
                                             React.createElement("span", { className: "text-[11px] text-slate-500" }, "บันทึกเมื่อ: " + rec.completedAt)
                                         ),
